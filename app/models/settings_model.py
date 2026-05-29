@@ -94,6 +94,13 @@ class WhoLookupSettings:
 
 
 @dataclass
+class ItemSearchSettings:
+    """Settings for the Item Search (/t item) feature."""
+
+    enabled: bool = True
+
+
+@dataclass
 class FeatureFlagsSettings:
     """Persisted on/off state for in-development feature flags."""
 
@@ -113,6 +120,7 @@ class AppSettings:
     gravity_bot: GravityBotSettings = field(default_factory=GravityBotSettings)
     toolbar: ToolbarSettings = field(default_factory=ToolbarSettings)
     who_lookup: WhoLookupSettings = field(default_factory=WhoLookupSettings)
+    item_search: ItemSearchSettings = field(default_factory=ItemSearchSettings)
     feature_flags: FeatureFlagsSettings = field(default_factory=FeatureFlagsSettings)
     window_geometry: bytes = field(default_factory=bytes)
     setup_wizard_completed: bool = False

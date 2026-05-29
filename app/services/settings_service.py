@@ -154,6 +154,11 @@ class SettingsService:
         s.who_lookup.show_own_character = self._get(q, "show_own_character", s.who_lookup.show_own_character)
         q.endGroup()
 
+        # Item Search
+        q.beginGroup("item_search")
+        s.item_search.enabled = self._get(q, "enabled", s.item_search.enabled)
+        q.endGroup()
+
         # Feature Flags
         q.beginGroup("feature_flags")
         flags_raw = q.value("flags")
@@ -243,6 +248,10 @@ class SettingsService:
         q.beginGroup("who_lookup")
         q.setValue("enabled", s.who_lookup.enabled)
         q.setValue("show_own_character", s.who_lookup.show_own_character)
+        q.endGroup()
+
+        q.beginGroup("item_search")
+        q.setValue("enabled", s.item_search.enabled)
         q.endGroup()
 
         q.beginGroup("feature_flags")

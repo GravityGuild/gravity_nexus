@@ -102,6 +102,11 @@ OVERLAY_CONFIGS: list[OverlayConfig] = [
         h_offset=Offset.pct(2), v_offset=Offset.pct(2),
     ),
     OverlayConfig(
+        "item_history", "Item History", (420, 300),
+        h_align=HAlign.LEFT, v_align=VAlign.CENTER,
+        h_offset=Offset.pct(15), v_offset=Offset.pct(0),
+    ),
+    OverlayConfig(
         "search_bar", "Search Bar", (DEFAULT_SEARCH_BAR_WIDTH, 54),
         show_body=False,
         min_width=350,

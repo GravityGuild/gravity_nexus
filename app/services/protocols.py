@@ -114,6 +114,8 @@ class IGravityBotService(Protocol):
     submit_result: Any          # Signal(bool, str)
     raids_fetched: Any          # Signal(bool, str) — success, json_body
     character_fetched: Any      # Signal(bool, str) — success, json_body
+    item_names_fetched: Any     # Signal(bool, str) — success, json_body
+    item_history_fetched: Any   # Signal(bool, str) — success, json_body
 
     @property
     def is_connected(self) -> bool: ...
@@ -125,6 +127,10 @@ class IGravityBotService(Protocol):
     def fetch_raids(self, date_from: str | None = None, limit: int | None = None) -> None: ...
 
     def fetch_raids_cached(self, max_age_secs: float = 30.0, date_from: str | None = None, limit: int | None = None) -> None: ...
+
+    def fetch_item_names(self) -> None: ...
+
+    def fetch_item_history(self, name: str) -> None: ...
 
     def fetch_character(self, name: str) -> None: ...
 

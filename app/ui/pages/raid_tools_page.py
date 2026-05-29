@@ -1,16 +1,15 @@
 """Raid Tools page — aggregates individual tool widgets."""
 from __future__ import annotations
 
-from typing import Optional, Union
+from typing import Optional
 
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ui.pages.pages import _make_page_scroll, _page_header
+from ui.tools.item_search_tool import ItemSearchTool
+from ui.tools.protocol import RaidTool
 from ui.tools.raid_log_capture_tool import RaidLogCaptureTool
 from ui.tools.who_lookup_tool import WhoLookupTool
-
-# TODO: Add tool protocol
-_AnyTool = Union[RaidLogCaptureTool, WhoLookupTool]
 
 
 class RaidToolsPage(QWidget):
@@ -23,7 +22,7 @@ class RaidToolsPage(QWidget):
         scroll, vl = _make_page_scroll()
         _page_header(vl, "Raid Tools", "Tools and utilities to help manage raids.")
 
-        self._tools: list[_AnyTool] = [RaidLogCaptureTool(), WhoLookupTool()]
+        self._tools: list[RaidTool] = [RaidLogCaptureTool(), WhoLookupTool(), ItemSearchTool()]
         for i, tool in enumerate(self._tools):
             vl.addWidget(tool)
             if i > 0:
@@ -38,7 +37,7 @@ class RaidToolsPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
 
-    def _on_tool_expanded(self, source: _AnyTool, expanded: bool) -> None:
+    def _on_tool_expanded(self, source: RaidTool, expanded: bool) -> None:
         if not expanded:
             return
         for tool in self._tools:

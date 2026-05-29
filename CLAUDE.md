@@ -43,3 +43,5 @@ Dev `.env` at project root: `EQDKP_WEBSITE_URL`, `GRAVITY_BOT_URL` (both default
 - **[Settings](docs/settings.md)** — `AppSettings` dataclass tree persisted via `QSettings` (Windows registry).
 - **[Feature Flags](docs/feature-flags.md)** — add to `FEATURE_REGISTRY` in `app/feature_flags.py`; check with `feature_enabled()`.
 - **[Gravity Bot Service](docs/gravity-bot-service.md)** — persistent WebSocket with auto-reconnect; REST calls on background threads.
+- **[Coordinators](docs/coordinators.md)** — feature delegates that keep logic out of `MainWindow`; read this when adding a new overlay, log matcher, or signal handler.
+- **[Raid Tools](docs/raid-tools.md)** — collapsible tool cards on the Raid Tools page; read this when adding a new player-facing log-triggered feature that needs enable/disable, instructions, or settings.

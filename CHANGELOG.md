@@ -18,9 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pop up search bar widget
 - Overlay windows now have individual accept/cancel buttons on them when in positioning mode
 - Added better default layout
+- Item search tool
 
 ### Changed
 - Updated how default layouts get managed and stored
+- Updated to coordinator based architecture to clean up main window code
 
 ## v0.2.0
 

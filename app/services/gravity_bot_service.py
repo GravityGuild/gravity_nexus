@@ -279,6 +279,8 @@ class GravityBotService(QObject):
     submit_result = Signal(bool, str)
     raids_fetched = Signal(bool, str)        # success, json_body
     character_fetched = Signal(bool, str)    # success, json_body
+    item_names_fetched = Signal(bool, str)   # success, json_body
+    item_history_fetched = Signal(bool, str) # success, json_body
 
     _CHARACTER_SET_MAX_RETRIES = 3
     _CHARACTER_SET_RETRY_MS = 2_000
@@ -409,6 +411,33 @@ class GravityBotService(QObject):
             log.debug("fetch_raids_cached: fetch already in flight, waiting for signal")
         else:
             self.fetch_raids(date_from=date_from, limit=limit)
+
+    def fetch_item_names(self) -> None:
+        """Non-blocking GET of /api/v1/items/names."""
+        thread = _RestSubmitThread(
+            api=self._api,
+            request_type=HttpRequestType.GET,
+            request_url="/api/v1/items/names",
+            parent=self,
+        )
+        thread.submit_done.connect(self.item_names_fetched)
+        thread.finished.connect(lambda: self._submit_threads.remove(thread))
+        self._submit_threads.append(thread)
+        thread.start()
+
+    def fetch_item_history(self, name: str) -> None:
+        """Non-blocking GET of /api/v1/items/history for a single item by name."""
+        thread = _RestSubmitThread(
+            api=self._api,
+            request_type=HttpRequestType.GET,
+            request_url="/api/v1/items/history",
+            params={"name": name, "limit": 10},
+            parent=self,
+        )
+        thread.submit_done.connect(self.item_history_fetched)
+        thread.finished.connect(lambda: self._submit_threads.remove(thread))
+        self._submit_threads.append(thread)
+        thread.start()
 
     def fetch_character(self, name: str) -> None:
         """Non-blocking GET of /api/v1/characters for a single character by name."""

@@ -105,6 +105,9 @@ PRESETS: dict[str, list[str]] = {
         "[ANONYMOUS] Timmin  <Gravity>",
         "There is 1 player in West Commonlands.",
     ],
+    "/t item": [
+        "item is not online at this time.",
+    ],
     "Zone In — Plane of Time": [
         "You have entered Plane of Time.",
     ],
