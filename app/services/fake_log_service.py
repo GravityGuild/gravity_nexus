@@ -105,6 +105,21 @@ PRESETS: dict[str, list[str]] = {
         "[ANONYMOUS] Timmin  <Gravity>",
         "There is 1 player in West Commonlands.",
     ],
+    "/t who": [
+        "who is not online at this time.",
+    ],
+    "/t whome": [
+        "whome is not online at this time.",
+    ],
+    "/t dkp": [
+        "dkp is not online at this time.",
+    ],
+    "/t dkpme": [
+        "dkpme is not online at this time.",
+    ],
+    "/t dkptop": [
+        "dkptop is not online at this time.",
+    ],
     "/t item": [
         "item is not online at this time.",
     ],

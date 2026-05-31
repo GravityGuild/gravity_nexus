@@ -15,6 +15,7 @@ class GeneralSettings:
     minimize_to_tray: bool = True
     start_with_windows: bool = True
     check_for_updates: bool = True
+    update_channel: str = "stable"   # "stable" | "pre-release"
     last_update_check_timestamp: float = 0.0
     update_check_interval_hours: int = 24
     debug_logging: bool = False
@@ -91,6 +92,8 @@ class WhoLookupSettings:
     show_earned_dkp: bool = True
     show_spent_dkp: bool = True
     show_recent_items: bool = True
+    tell_search_enabled: bool = True
+    tell_me_enabled: bool = True
 
 
 @dataclass
@@ -98,6 +101,15 @@ class ItemSearchSettings:
     """Settings for the Item Search (/t item) feature."""
 
     enabled: bool = True
+
+
+@dataclass
+class DkpLookupSettings:
+    """Settings for the DKP Lookup tools (/t dkp, /t dkpme, and /t dkptop)."""
+
+    search_enabled: bool = True
+    me_enabled: bool = True
+    top_enabled: bool = True
 
 
 @dataclass
@@ -121,6 +133,7 @@ class AppSettings:
     toolbar: ToolbarSettings = field(default_factory=ToolbarSettings)
     who_lookup: WhoLookupSettings = field(default_factory=WhoLookupSettings)
     item_search: ItemSearchSettings = field(default_factory=ItemSearchSettings)
+    dkp_lookup: DkpLookupSettings = field(default_factory=DkpLookupSettings)
     feature_flags: FeatureFlagsSettings = field(default_factory=FeatureFlagsSettings)
     window_geometry: bytes = field(default_factory=bytes)
     setup_wizard_completed: bool = False

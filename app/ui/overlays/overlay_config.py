@@ -113,6 +113,16 @@ OVERLAY_CONFIGS: list[OverlayConfig] = [
         h_align=HAlign.CENTER, v_align=VAlign.TOP,
         h_offset=Offset.px(0), v_offset=Offset.pct(30),
     ),
+    OverlayConfig(
+        "dkp_lookup", "DKP Lookup", (380, 200),
+        h_align=HAlign.LEFT, v_align=VAlign.CENTER,
+        h_offset=Offset.pct(15), v_offset=Offset.pct(0),
+    ),
+    OverlayConfig(
+        "dkp_top", "DKP Top", (380, 380),
+        h_align=HAlign.LEFT, v_align=VAlign.CENTER,
+        h_offset=Offset.pct(15), v_offset=Offset.pct(0),
+    ),
 ]
 
 OVERLAY_CONFIG_MAP: dict[str, OverlayConfig] = {cfg.key: cfg for cfg in OVERLAY_CONFIGS}

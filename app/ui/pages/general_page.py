@@ -38,7 +38,7 @@ class GeneralPage(QWidget):
     # Update state: "idle" | "checking" | "available" | "downloading" | "ready" | "error"
     _update_state: str = "idle"
     _pending_version: str = ""
-    _pending_asset: str = ""
+    _pending_download_url: str = ""
     _pending_path: str = ""
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
@@ -274,7 +274,7 @@ class GeneralPage(QWidget):
             self._update_status_lbl.setText(f"Downloading v{self._pending_version}…")
             self._update_action_btn.setText("Downloading…")
             self._update_action_btn.setEnabled(False)
-            self._update_svc.download_update(self._pending_version, self._pending_asset)
+            self._update_svc.download_update(self._pending_version, self._pending_download_url)
         elif self._update_state == "ready":
             reply = QMessageBox.question(
                 self,
@@ -287,9 +287,9 @@ class GeneralPage(QWidget):
                 self._update_svc.install_and_restart(self._pending_path)
 
     @Slot(str, str)
-    def _on_update_available(self, version: str, asset_name: str) -> None:
+    def _on_update_available(self, version: str, download_url: str) -> None:
         self._pending_version = version
-        self._pending_asset = asset_name
+        self._pending_download_url = download_url
         self._update_state = "available"
         self._update_status_lbl.setText(f"Update available: v{version}")
         self._update_status_lbl.setProperty("colorRole", "success")

@@ -6,10 +6,15 @@ from typing import Optional
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ui.pages.pages import _make_page_scroll, _page_header
+from ui.tools.dkp_me_tool import DkpMeTool
+from ui.tools.dkp_search_tool import DkpSearchTool
+from ui.tools.dkp_top_tool import DkpTopTool
 from ui.tools.item_search_tool import ItemSearchTool
 from ui.tools.protocol import RaidTool
 from ui.tools.raid_log_capture_tool import RaidLogCaptureTool
 from ui.tools.who_lookup_tool import WhoLookupTool
+from ui.tools.who_me_tool import WhoMeTool
+from ui.tools.who_search_tool import WhoSearchTool
 
 
 class RaidToolsPage(QWidget):
@@ -22,11 +27,19 @@ class RaidToolsPage(QWidget):
         scroll, vl = _make_page_scroll()
         _page_header(vl, "Raid Tools", "Tools and utilities to help manage raids.")
 
-        self._tools: list[RaidTool] = [RaidLogCaptureTool(), WhoLookupTool(), ItemSearchTool()]
+        self._tools: list[RaidTool] = [
+            RaidLogCaptureTool(),
+            WhoLookupTool(),
+            WhoSearchTool(),
+            WhoMeTool(),
+            ItemSearchTool(),
+            DkpSearchTool(),
+            DkpMeTool(),
+            DkpTopTool(),
+        ]
         for i, tool in enumerate(self._tools):
             vl.addWidget(tool)
-            if i > 0:
-                tool.card.set_expanded(False, animated=False)
+            tool.card.set_expanded(False, animated=False)
             tool.card.expanded_changed.connect(
                 lambda expanded, t=tool: self._on_tool_expanded(t, expanded)
             )

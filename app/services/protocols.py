@@ -109,13 +109,17 @@ class IGravityBotService(Protocol):
     """Manages REST + WebSocket communication with Gravity Bot."""
 
     # Qt Signals — typed as Any; connect after resolving from registry
-    connected_changed: Any      # Signal(bool)
-    notification_received: Any  # Signal(BotNotification)
-    submit_result: Any          # Signal(bool, str)
-    raids_fetched: Any          # Signal(bool, str) — success, json_body
-    character_fetched: Any      # Signal(bool, str) — success, json_body
-    item_names_fetched: Any     # Signal(bool, str) — success, json_body
-    item_history_fetched: Any   # Signal(bool, str) — success, json_body
+    connected_changed: Any          # Signal(bool)
+    notification_received: Any      # Signal(BotNotification)
+    submit_result: Any              # Signal(bool, str)
+    raids_fetched: Any              # Signal(bool, str) — success, json_body
+    character_fetched: Any          # Signal(bool, str) — success, json_body
+    character_names_fetched: Any    # Signal(bool, str) — success, json_body {"names": [...]}
+    my_character_fetched: Any       # Signal(bool, str) — success, json_body (full character object, same shape as character_fetched)
+    character_dkp_fetched: Any      # Signal(bool, str) — success, json_body {"character_name", "dkp": {...}}
+    dkp_top_fetched: Any            # Signal(bool, str) — success, json_body (array of ranked entries)
+    item_names_fetched: Any         # Signal(bool, str) — success, json_body
+    item_history_fetched: Any       # Signal(bool, str) — success, json_body
 
     @property
     def is_connected(self) -> bool: ...
@@ -128,11 +132,23 @@ class IGravityBotService(Protocol):
 
     def fetch_raids_cached(self, max_age_secs: float = 30.0, date_from: str | None = None, limit: int | None = None) -> None: ...
 
+    def fetch_character_names(self) -> None: ...
+
+    def fetch_character_names_cached(self, max_age_secs: float = 86400.0) -> None: ...
+
+    def invalidate_character_names_cache(self) -> None: ...
+
     def fetch_item_names(self) -> None: ...
 
     def fetch_item_history(self, name: str) -> None: ...
 
     def fetch_character(self, name: str) -> None: ...
+
+    def fetch_my_character(self, include: str | None = None) -> None: ...
+
+    def fetch_character_dkp(self, name: str) -> None: ...
+
+    def fetch_dkp_top(self, limit: int = 10) -> None: ...
 
     def submit_raid_log(self, channel_id: int, full_who_log: str) -> None: ...
 

@@ -270,7 +270,6 @@ def main() -> int:
     auth = AuthManager(bot_base_url=gravity_bot_url, website_base_url=website_base_url)
     registry.register(IAuthService, auth)
     api = ApiClient(auth, gravity_bot_url)
-    update_svc.set_api_client(api)
 
     silent_ok = _run_silent_login(auth)
 

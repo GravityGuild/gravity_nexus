@@ -34,11 +34,14 @@ from services.mock_data_provider import MockDataProvider
 from services.protocols import IGravityBotService, ILogParserService, ISettingsService, IUpdateService
 from ui.coordinators.auth_coordinator import AuthCoordinator
 from ui.coordinators.base import Coordinator
+from ui.coordinators.dkp_lookup_coordinator import DkpLookupCoordinator
 from ui.coordinators.item_search_coordinator import ItemSearchCoordinator
 from ui.coordinators.parser_status_coordinator import ParserStatusCoordinator
 from ui.coordinators.raid_submit_coordinator import RaidSubmitCoordinator
 from ui.coordinators.toolbar_coordinator import ToolbarCoordinator
 from ui.coordinators.who_lookup_coordinator import WhoLookupCoordinator
+from ui.coordinators.update_banner_coordinator import UpdateBannerCoordinator
+from ui.coordinators.who_tell_coordinator import WhoTellCoordinator
 from ui.overlays.positioning_overlay_manager import PositioningOverlayManager
 from utils.resource_utils import get_asset
 from ui.pages import (
@@ -176,7 +179,9 @@ class MainWindow(QWidget):
             self._parser_status_coord,
             RaidSubmitCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
             WhoLookupCoordinator(self._parser_svc, self._svc, self),
+            WhoTellCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
             ItemSearchCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
+            DkpLookupCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
             ToolbarCoordinator(self._svc, self._positioning_manager, self),
         ]
 

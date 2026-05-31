@@ -277,10 +277,14 @@ class GravityBotService(QObject):
     connected_changed = Signal(bool)
     notification_received = Signal(object)   # BotNotification
     submit_result = Signal(bool, str)
-    raids_fetched = Signal(bool, str)        # success, json_body
-    character_fetched = Signal(bool, str)    # success, json_body
-    item_names_fetched = Signal(bool, str)   # success, json_body
-    item_history_fetched = Signal(bool, str) # success, json_body
+    raids_fetched = Signal(bool, str)            # success, json_body
+    character_fetched = Signal(bool, str)        # success, json_body
+    character_names_fetched = Signal(bool, str)  # success, json_body {"names": [...]}
+    my_character_fetched = Signal(bool, str)     # success, json_body (full character object)
+    character_dkp_fetched = Signal(bool, str)   # success, json_body {"character_name", "dkp": {...}}
+    dkp_top_fetched = Signal(bool, str)         # success, json_body (array of ranked entries)
+    item_names_fetched = Signal(bool, str)       # success, json_body
+    item_history_fetched = Signal(bool, str)     # success, json_body
 
     _CHARACTER_SET_MAX_RETRIES = 3
     _CHARACTER_SET_RETRY_MS = 2_000
@@ -320,12 +324,16 @@ class GravityBotService(QObject):
         self._raids_cache: Optional[tuple[bool, str]] = None
         self._raids_cache_ts: float = 0.0
         self._raids_fetch_in_flight: bool = False
+        self._char_names_cache: Optional[tuple[bool, str]] = None
+        self._char_names_cache_ts: float = 0.0
+        self._char_names_fetch_in_flight: bool = False
         self._scan_in_progress: bool = False
         self._last_who_hash: str | None = None
         self._last_who_sent: float = 0.0
         self.connected_changed.connect(self._on_connected_changed)
         self.notification_received.connect(self._on_notification)
         self.raids_fetched.connect(self._cache_raids_result)
+        self.character_names_fetched.connect(self._cache_char_names_result)
 
     # ── Properties ─────────────────────────────────────────────────────────────
 
@@ -452,6 +460,94 @@ class GravityBotService(QObject):
         thread.finished.connect(lambda: self._submit_threads.remove(thread))
         self._submit_threads.append(thread)
         thread.start()
+
+    def fetch_my_character(self, include: str | None = None) -> None:
+        """Non-blocking GET of /api/v1/characters/me — returns the main character for the authenticated user.
+
+        Parameters
+        ----------
+        include:
+            Comma-separated optional fields: ``"alts"``, ``"dkp"``, ``"items"``.
+            Example: ``"alts,dkp"``. Pass ``None`` (default) to omit the parameter.
+
+        Emits ``my_character_fetched(True, body)`` on success where body is the full
+        character object (same shape as ``character_fetched``), or
+        ``my_character_fetched(False, error)`` on failure.
+
+        Requires a JWT bearer token; API-key-only auth returns 401.
+        Returns 404 if the account has no linked guild character.
+        """
+        params = {"include": include} if include else {}
+        thread = _RestSubmitThread(
+            api=self._api,
+            request_type=HttpRequestType.GET,
+            request_url="/api/v1/characters/me",
+            params=params,
+            parent=self,
+        )
+        thread.submit_done.connect(self.my_character_fetched)
+        thread.finished.connect(lambda: self._submit_threads.remove(thread))
+        self._submit_threads.append(thread)
+        thread.start()
+
+    def fetch_character_dkp(self, name: str) -> None:
+        """Non-blocking GET of /api/v1/characters/dkp for a single character by name."""
+        thread = _RestSubmitThread(
+            api=self._api,
+            request_type=HttpRequestType.GET,
+            request_url="/api/v1/characters/dkp",
+            params={"name": name},
+            parent=self,
+        )
+        thread.submit_done.connect(self.character_dkp_fetched)
+        thread.finished.connect(lambda: self._submit_threads.remove(thread))
+        self._submit_threads.append(thread)
+        thread.start()
+
+    def fetch_dkp_top(self, limit: int = 10) -> None:
+        """Non-blocking GET of /api/v1/characters/dkp/top."""
+        thread = _RestSubmitThread(
+            api=self._api,
+            request_type=HttpRequestType.GET,
+            request_url="/api/v1/characters/dkp/top",
+            params={"limit": limit},
+            parent=self,
+        )
+        thread.submit_done.connect(self.dkp_top_fetched)
+        thread.finished.connect(lambda: self._submit_threads.remove(thread))
+        self._submit_threads.append(thread)
+        thread.start()
+
+    def fetch_character_names(self) -> None:
+        """Non-blocking GET of /api/v1/characters/names."""
+        thread = _RestSubmitThread(
+            api=self._api,
+            request_type=HttpRequestType.GET,
+            request_url="/api/v1/characters/names",
+            parent=self,
+        )
+        thread.submit_done.connect(self.character_names_fetched)
+        thread.finished.connect(lambda: self._submit_threads.remove(thread))
+        self._submit_threads.append(thread)
+        thread.start()
+
+    def fetch_character_names_cached(self, max_age_secs: float = 86400.0) -> None:
+        """Emit character_names_fetched from cache if fresh; otherwise fetch."""
+        import time  # noqa: PLC0415
+
+        if self._char_names_cache is not None and (time.monotonic() - self._char_names_cache_ts) < max_age_secs:
+            cached = self._char_names_cache
+            QTimer.singleShot(0, lambda: self.character_names_fetched.emit(cached[0], cached[1]))
+            return
+        if self._char_names_fetch_in_flight:
+            log.debug("fetch_character_names_cached: fetch already in flight, waiting for signal")
+        else:
+            self._char_names_fetch_in_flight = True
+            self.fetch_character_names()
+
+    def invalidate_character_names_cache(self) -> None:
+        """Force the next fetch_character_names_cached() call to hit the API."""
+        self._char_names_cache = None
 
     def submit_raid_log(self, channel_id: int, full_who_log: str) -> None:
         """Non-blocking POST of the who-log to the bot's raid attendance endpoint."""
@@ -588,6 +684,13 @@ class GravityBotService(QObject):
         self._raids_cache = (success, body)
         self._raids_cache_ts = time.monotonic()
         self._raids_fetch_in_flight = False
+
+    @Slot(bool, str)
+    def _cache_char_names_result(self, success: bool, body: str) -> None:
+        import time  # noqa: PLC0415
+        self._char_names_cache = (success, body)
+        self._char_names_cache_ts = time.monotonic()
+        self._char_names_fetch_in_flight = False
 
     @Slot()
     def begin_scan(self) -> None:
