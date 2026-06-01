@@ -24,13 +24,12 @@ class DkpTopTool(QWidget):
 
         self._card = ToolCard(
             "DKP Top (/t dkptop)",
-            "Use /t dkptop in game to show the DKP leaderboard.",
+            "Use <b>/t dkptop</b> in game to show the DKP leaderboard.",
             enabled=saved_enabled,
         )
         self._card.enabled_changed.connect(self._on_enabled_changed)
 
         self._build_overview()
-        self._build_instructions()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -42,30 +41,9 @@ class DkpTopTool(QWidget):
 
     def _build_overview(self) -> None:
         self._card.add_overview_widget(ThemedLabel(
-            "Shows an overlay with the top guild members ranked by current DKP when "
-            "you type /t dkptop in game.",
+            "Use <b>/t dkptop</b> to show a DKP leaderboard overlay.",
             font_size=FontSize.SMALL,
             color_role=ColorRole.TEXT_SECONDARY,
-            word_wrap=True,
-        ))
-
-    def _build_instructions(self) -> None:
-        self._card.add_instructions_widget(ThemedLabel(
-            "Type the following in EverQuest to view the DKP leaderboard:",
-            color_role=ColorRole.TEXT_PRIMARY,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(ThemedLabel(
-            "/t dkptop",
-            color_role=ColorRole.TEXT_SECONDARY,
-            font_size=FontSize.SMALL,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(HLine())
-        self._card.add_instructions_widget(ThemedLabel(
-            "An overlay will appear showing the top guild members ranked by their "
-            "current DKP balance.",
-            color_role=ColorRole.TEXT_PRIMARY,
             word_wrap=True,
         ))
 

@@ -28,14 +28,14 @@ class RaidToolsPage(QWidget):
         _page_header(vl, "Raid Tools", "Tools and utilities to help manage raids.")
 
         self._tools: list[RaidTool] = [
+            DkpMeTool(),
+            DkpSearchTool(),
+            DkpTopTool(),
+            ItemSearchTool(),
             RaidLogCaptureTool(),
             WhoLookupTool(),
-            WhoSearchTool(),
             WhoMeTool(),
-            ItemSearchTool(),
-            DkpSearchTool(),
-            DkpMeTool(),
-            DkpTopTool(),
+            WhoSearchTool(),
         ]
         for i, tool in enumerate(self._tools):
             vl.addWidget(tool)

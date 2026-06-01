@@ -24,13 +24,12 @@ class ItemSearchTool(QWidget):
 
         self._card = ToolCard(
             "Item Search (/t item)",
-            "Use /t item in game to search for item drop history.",
+            "Use <b>/t item</b> in game to search for an item's history.",
             enabled=saved_enabled,
         )
         self._card.enabled_changed.connect(self._on_enabled_changed)
 
         self._build_overview()
-        self._build_instructions()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -42,30 +41,15 @@ class ItemSearchTool(QWidget):
 
     def _build_overview(self) -> None:
         self._card.add_overview_widget(ThemedLabel(
-            "Opens an item search popup when you type /t item in game. "
-            "Select an item to view drop history, DKP values, and recent recipients.",
+            "Use <b>/t item</b> to open a search bar that looks up the history for an item.",
             font_size=FontSize.SMALL,
             color_role=ColorRole.TEXT_SECONDARY,
             word_wrap=True,
         ))
-
-    def _build_instructions(self) -> None:
-        self._card.add_instructions_widget(ThemedLabel(
-            "Type the following in EverQuest to trigger the item search:",
-            color_role=ColorRole.TEXT_PRIMARY,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(ThemedLabel(
-            "/t item",
-            color_role=ColorRole.TEXT_SECONDARY,
+        self._card.add_overview_widget(ThemedLabel(
+            "Autocomplete options can be selected with arrow keys, clicked on or tab completed when one option remains.",
             font_size=FontSize.SMALL,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(HLine())
-        self._card.add_instructions_widget(ThemedLabel(
-            "A search bar will appear. Start typing an item name to see suggestions, "
-            "then press Enter or click a suggestion to view the drop history overlay.",
-            color_role=ColorRole.TEXT_PRIMARY,
+            color_role=ColorRole.TEXT_SECONDARY,
             word_wrap=True,
         ))
 

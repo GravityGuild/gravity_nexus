@@ -176,6 +176,16 @@ QWidget {{
 #StatusBarText    {{ color: {ts};                        font-size: {sz[FontSize.SMALL]}px; }}
 #StatusBarVersion {{ color: rgba(147, 164, 195, 60);     font-size: {sz[FontSize.SMALL]}px; }}
 #StatusBarSeparator {{ background: rgba(87, 199, 255, 30); }}
+/* ═══ UPDATE BANNER ════════════════════════════════════════════════════════ */
+#UpdateBanner {{
+    background: rgba(22, 18, 8, 220);
+    border: 1px solid rgba(216, 179, 106, 130);
+    border-radius: 10px;
+    margin: 4px 10px;
+}}
+#UpdateBanner QPushButton {{ padding: 6px 8px; }}
+#UpdateBannerLabel {{ color: {aa}; font-size: {sz[FontSize.SMALL]}px; font-weight: bold; }}
+#UpdateBannerLabel[state="downloading"] {{ font-weight: normal; }}
 /* ═══ SETTINGS CARD ════════════════════════════════════════════════════════ */
 #SettingsCard {{
     background: rgba(17, 34, 64, 210);

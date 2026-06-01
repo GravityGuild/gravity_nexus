@@ -24,13 +24,12 @@ class WhoMeTool(QWidget):
 
         self._card = ToolCard(
             "My Character Info (/t whome)",
-            "Use /t whome in game to instantly look up your own character info.",
+            "Use <b>/t whome</b> in game to look up your own character.",
             enabled=saved_enabled,
         )
         self._card.enabled_changed.connect(self._on_enabled_changed)
 
         self._build_overview()
-        self._build_instructions()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -42,30 +41,9 @@ class WhoMeTool(QWidget):
 
     def _build_overview(self) -> None:
         self._card.add_overview_widget(ThemedLabel(
-            "Shows a character info overlay for your account's main character when you type "
-            "/t whome in game. Requires you to be signed in to the Gravity Nexus app.",
+            "Shows an overlay with your character info when you type <b>/t whome</b> in game.",
             font_size=FontSize.SMALL,
             color_role=ColorRole.TEXT_SECONDARY,
-            word_wrap=True,
-        ))
-
-    def _build_instructions(self) -> None:
-        self._card.add_instructions_widget(ThemedLabel(
-            "Type the following in EverQuest to look up your character info:",
-            color_role=ColorRole.TEXT_PRIMARY,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(ThemedLabel(
-            "/t whome",
-            color_role=ColorRole.TEXT_SECONDARY,
-            font_size=FontSize.SMALL,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(HLine())
-        self._card.add_instructions_widget(ThemedLabel(
-            "The character overlay will appear immediately showing your main character's "
-            "info, DKP, alts, and recent items. You must be signed in for this to work.",
-            color_role=ColorRole.TEXT_PRIMARY,
             word_wrap=True,
         ))
 

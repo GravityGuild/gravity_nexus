@@ -1,12 +1,14 @@
 """PositioningOverlayManager — owns overlay-positioning mode lifecycle."""
 from __future__ import annotations
 
+from typing import Callable, Optional
+
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
 
 from feature_flags import feature_enabled
 from services.protocols import ISettingsService
-from ui.overlays.overlay_config import OVERLAY_CONFIGS, OverlayConfig, resolve_default_position
+from ui.overlays.overlay_config import OVERLAY_CONFIG_MAP, OVERLAY_CONFIGS, OverlayConfig, resolve_default_position
 from ui.overlays.positioning_overlay import PositioningOverlay
 
 
@@ -26,15 +28,20 @@ class PositioningOverlayManager:
         self._svc = svc
         self._overlay_configs = overlay_configs or OVERLAY_CONFIGS
         self._positioning_overlays: list[PositioningOverlay] = []
+        self._single_overlays: dict[str, PositioningOverlay] = {}
         self._position_snapshot: dict[str, tuple[int, int, int, int]] = {}
         self._toolbar_overlay = None  # set via set_toolbar_overlay after creation
         self._all_closed_callback = None  # called when all placeholders are dismissed
+        self._single_dismissed_callback: Optional[Callable[[str], None]] = None
 
     def set_toolbar_overlay(self, overlay) -> None:  # QuickToolbarOverlay | None
         self._toolbar_overlay = overlay
 
     def set_all_closed_callback(self, callback) -> None:
         self._all_closed_callback = callback
+
+    def set_single_dismissed_callback(self, callback: Callable[[str], None]) -> None:
+        self._single_dismissed_callback = callback
 
     @property
     def active_overlays(self) -> list[PositioningOverlay]:
@@ -82,6 +89,94 @@ class PositioningOverlayManager:
         self._svc.save()
         self._restore_toolbar_position()
 
+    def save_single(self, key: str) -> None:
+        """Save position for a single overlay opened via an individual button."""
+        overlay = self._single_overlays.pop(key, None)
+        if overlay is None:
+            return
+        try:
+            p = overlay.pos()
+            sz = overlay.size()
+            self._svc.settings.overlay.positions[key] = (p.x(), p.y(), sz.width(), sz.height())
+            overlay.close()
+        except RuntimeError:
+            pass
+        self._svc.save()
+
+    def cancel_single(self, key: str) -> None:
+        """Discard position changes for a single overlay opened via an individual button."""
+        overlay = self._single_overlays.pop(key, None)
+        if overlay is None:
+            return
+        try:
+            overlay.close()
+        except RuntimeError:
+            pass
+
+    def show_single(self, key: str) -> None:
+        """Open a single positioning placeholder for one overlay."""
+        cfg = OVERLAY_CONFIG_MAP.get(key)
+        if cfg is None:
+            return
+        self._close_single(key)
+        min_size = None
+        if cfg.min_width is not None or cfg.min_height is not None:
+            min_size = (
+                cfg.min_width if cfg.min_width is not None else cfg.default_size[0],
+                cfg.min_height if cfg.min_height is not None else cfg.default_size[1],
+            )
+        w = PositioningOverlay(cfg.key, cfg.label, cfg.default_size, show_body=cfg.show_body, min_size=min_size)
+        w.set_overlay_opacity(self._svc.settings.overlay.opacity)
+        w.set_overlay_scale(self._svc.settings.overlay.scale)
+        saved = self._svc.settings.overlay.positions.get(cfg.key)
+        if saved:
+            x, y, sw, sh = saved
+            if sw > 0 and sh > 0:
+                w.resize(sw, sh)
+            w.move(x, y)
+        else:
+            screen = QApplication.primaryScreen().geometry()
+            x, y = resolve_default_position(cfg, w.width(), w.height(), screen)
+            w.move(x, y)
+        w.saved.connect(self._on_single_saved)
+        w.cancelled.connect(self._on_single_cancelled)
+        w.show()
+        self._single_overlays[key] = w
+
+    def _close_single(self, key: str) -> None:
+        existing = self._single_overlays.pop(key, None)
+        if existing is not None:
+            try:
+                existing.close()
+            except RuntimeError:
+                pass
+
+    def _on_single_saved(self, key: str) -> None:
+        overlay = self._single_overlays.pop(key, None)
+        if overlay is None:
+            return
+        try:
+            p = overlay.pos()
+            sz = overlay.size()
+            self._svc.settings.overlay.positions[key] = (p.x(), p.y(), sz.width(), sz.height())
+            overlay.close()
+        except RuntimeError:
+            pass
+        self._svc.save()
+        if self._single_dismissed_callback is not None:
+            self._single_dismissed_callback(key)
+
+    def _on_single_cancelled(self, key: str) -> None:
+        overlay = self._single_overlays.pop(key, None)
+        if overlay is None:
+            return
+        try:
+            overlay.close()
+        except RuntimeError:
+            pass
+        if self._single_dismissed_callback is not None:
+            self._single_dismissed_callback(key)
+
     # ── Per-overlay save / cancel ──────────────────────────────────────────────
 
     def _on_overlay_individually_saved(self, key: str) -> None:
@@ -125,6 +220,8 @@ class PositioningOverlayManager:
     # ── Helpers ────────────────────────────────────────────────────────────────
 
     def _show_positioning_overlays(self) -> None:
+        for key in list(self._single_overlays):
+            self._close_single(key)
         self.save_and_close()  # clear any leftovers
 
         if self._toolbar_overlay is not None:

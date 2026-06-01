@@ -293,7 +293,7 @@ class GeneralPage(QWidget):
         self._update_state = "available"
         self._update_status_lbl.setText(f"Update available: v{version}")
         self._update_status_lbl.setProperty("colorRole", "success")
-        self._update_action_btn.setText("Download & Install")
+        self._update_action_btn.setText("Update Now")
         self._update_action_btn.setEnabled(True)
 
     @Slot(str, str)
@@ -301,8 +301,8 @@ class GeneralPage(QWidget):
         self._pending_path = path
         self._update_state = "ready"
         self._download_progress_bar.hide()
-        self._update_status_lbl.setText(f"v{version} ready to install — app will restart")
-        self._update_action_btn.setText("Install Now")
+        self._update_status_lbl.setText(f"v{version} ready to install")
+        self._update_action_btn.setText("Restart && Install")
         self._update_action_btn.setEnabled(True)
 
     @Slot(int)

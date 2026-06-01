@@ -59,6 +59,7 @@ from ui.pages import (
     RaidToolsPage,
 )
 from ui.widgets.icon_label import AppIcon
+from ui.widgets.update_banner import UpdateBanner
 from ui.sidebar import Sidebar
 from ui.statusbar import StatusBar
 from ui.titlebar import TitleBar
@@ -123,6 +124,8 @@ class MainWindow(QWidget):
         body.setSpacing(0)
 
         self._sidebar = Sidebar()
+        self._update_banner = UpdateBanner()
+        self._sidebar.set_update_banner(self._update_banner)
         body.addWidget(self._sidebar)
 
         self._stack = QStackedWidget()
@@ -174,9 +177,11 @@ class MainWindow(QWidget):
             self._stack, self,
         )
 
+        update_svc = registry.get(IUpdateService)
         self._coordinators: list[Coordinator] = [
             self._auth_coord,
             self._parser_status_coord,
+            UpdateBannerCoordinator(update_svc, self._update_banner, self),
             RaidSubmitCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
             WhoLookupCoordinator(self._parser_svc, self._svc, self),
             WhoTellCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
@@ -198,8 +203,12 @@ class MainWindow(QWidget):
 
         self._overlays_page.position_overlays_requested.connect(self._positioning_manager.on_requested)
         self._overlays_page.cancel_position_overlays_requested.connect(self._positioning_manager.cancel)
+        self._overlays_page.position_single_overlay_requested.connect(self._positioning_manager.show_single)
+        self._overlays_page.save_single_overlay_requested.connect(self._positioning_manager.save_single)
+        self._overlays_page.cancel_single_overlay_requested.connect(self._positioning_manager.cancel_single)
         self._overlays_page.opacity_changed.connect(self._on_overlay_opacity_changed)
         self._positioning_manager.set_all_closed_callback(self._overlays_page.reset_positioning_button)
+        self._positioning_manager.set_single_dismissed_callback(self._overlays_page.on_single_overlay_dismissed)
 
     # ── Overlay opacity ────────────────────────────────────────────────────────
 
@@ -349,7 +358,7 @@ class MainWindow(QWidget):
                     rc[0].right = mi.rcWork.right
                     rc[0].bottom = mi.rcWork.bottom
 
-                return True, 0
+                return True, 0  # always collapse the WS_THICKFRAME non-client area
 
             if msg.message == 0x0084:  # WM_NCHITTEST
                 from PySide6.QtCore import QPoint

@@ -4,14 +4,14 @@ Raid Tools are in-app configuration and instruction widgets for features that re
 
 ## Pattern
 
-Each tool is a `QWidget` subclass in `app/ui/tools/` that owns a single `ToolCard`. The `ToolCard` is a collapsible accordion with three tabs — **Overview**, **Instructions**, and an optional **Settings** tab.
+Each tool is a `QWidget` subclass in `app/ui/tools/` that owns a single `ToolCard`. The `ToolCard` is a collapsible accordion with an **Overview** tab and optional **Instructions** and **Settings** tabs.
 
 ```
 MyTool(QWidget)
   └─ ToolCard
-       ├─ Overview tab     — brief description of what the feature does
-       ├─ Instructions tab — step-by-step in-game commands (use copy_row for copyable commands)
-       └─ Settings tab     — optional, created with card.add_settings_tab()
+       ├─ Overview tab      — brief description of what the feature does (always present)
+       ├─ Instructions tab  — optional; created lazily when add_instructions_widget/layout is first called
+       └─ Settings tab      — optional; created with card.add_settings_tab()
 ```
 
 All setting rows use `setting_row()` from `tool_helpers.py`, which returns a `(QWidget, ToggleSwitch)` pair. Persist changes immediately via `ISettingsService.save()`.

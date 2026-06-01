@@ -70,6 +70,8 @@ class SettingsService:
         s.general.reduce_update_rate_in_background = self._get(
             q, "reduce_update_rate_in_background", s.general.reduce_update_rate_in_background
         )
+        s.general.pending_installer_path    = self._get(q, "pending_installer_path",    s.general.pending_installer_path)
+        s.general.pending_installer_version = self._get(q, "pending_installer_version", s.general.pending_installer_version)
         q.endGroup()
 
         # Overlay
@@ -195,6 +197,8 @@ class SettingsService:
         q.setValue("debug_logging", s.general.debug_logging)
         q.setValue("hardware_accelerated", s.general.hardware_accelerated)
         q.setValue("reduce_update_rate_in_background", s.general.reduce_update_rate_in_background)
+        q.setValue("pending_installer_path",    s.general.pending_installer_path)
+        q.setValue("pending_installer_version", s.general.pending_installer_version)
         q.endGroup()
 
         q.beginGroup("overlay")

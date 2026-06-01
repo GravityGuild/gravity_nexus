@@ -18,6 +18,10 @@ class GeneralSettings:
     update_channel: str = "stable"   # "stable" | "pre-release"
     last_update_check_timestamp: float = 0.0
     update_check_interval_hours: int = 24
+    pending_installer_path: str = ""
+    pending_installer_version: str = ""
+    available_update_version: str = ""
+    available_update_url: str = ""
     debug_logging: bool = False
     hardware_accelerated: bool = True
     reduce_update_rate_in_background: bool = False

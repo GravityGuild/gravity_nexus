@@ -24,13 +24,12 @@ class DkpMeTool(QWidget):
 
         self._card = ToolCard(
             "My DKP (/t dkpme)",
-            "Use /t dkpme in game to instantly look up your own DKP.",
+            "Use <b>/t dkpme</b> in game to look up your own DKP.",
             enabled=saved_enabled,
         )
         self._card.enabled_changed.connect(self._on_enabled_changed)
 
         self._build_overview()
-        self._build_instructions()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -42,30 +41,9 @@ class DkpMeTool(QWidget):
 
     def _build_overview(self) -> None:
         self._card.add_overview_widget(ThemedLabel(
-            "Shows a DKP overlay for your account's main character when you type "
-            "/t dkpme in game. Requires you to be signed in to the Gravity Nexus app.",
+            "Shows an overlay with your dkp when you type <b>/t dkpme</b> in game.",
             font_size=FontSize.SMALL,
             color_role=ColorRole.TEXT_SECONDARY,
-            word_wrap=True,
-        ))
-
-    def _build_instructions(self) -> None:
-        self._card.add_instructions_widget(ThemedLabel(
-            "Type the following in EverQuest to look up your DKP:",
-            color_role=ColorRole.TEXT_PRIMARY,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(ThemedLabel(
-            "/t dkpme",
-            color_role=ColorRole.TEXT_SECONDARY,
-            font_size=FontSize.SMALL,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(HLine())
-        self._card.add_instructions_widget(ThemedLabel(
-            "The DKP overlay will appear immediately showing your main character's "
-            "current, earned, and spent DKP. You must be signed in for this to work.",
-            color_role=ColorRole.TEXT_PRIMARY,
             word_wrap=True,
         ))
 

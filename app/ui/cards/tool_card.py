@@ -137,14 +137,10 @@ class ToolCard(QFrame):
         self._overview_layout.setSpacing(8)
         self._overview_layout.addStretch()
 
-        self._instructions_container = QWidget()
-        self._instructions_layout = QVBoxLayout(self._instructions_container)
-        self._instructions_layout.setContentsMargins(16, 14, 16, 14)
-        self._instructions_layout.setSpacing(8)
-        self._instructions_layout.addStretch()
+        self._instructions_container: Optional[QWidget] = None
+        self._instructions_layout: Optional[QVBoxLayout] = None
 
         self._tab_widget.addTab(self._overview_container, "Overview")
-        self._tab_widget.addTab(self._instructions_container, "Instructions")
         bl.addWidget(self._tab_widget)
 
     def _build_animation(self) -> None:
@@ -163,13 +159,29 @@ class ToolCard(QFrame):
         """Prepend a sub-layout into the Overview tab (before the trailing stretch)."""
         self._overview_layout.insertLayout(self._overview_layout.count() - 1, layout)
 
+    def add_instructions_tab(self) -> QVBoxLayout:
+        """Create the optional Instructions tab on demand and return its layout."""
+        if self._instructions_container is not None:
+            return self._instructions_layout  # type: ignore[return-value]
+        self._instructions_container = QWidget()
+        self._instructions_layout = QVBoxLayout(self._instructions_container)
+        self._instructions_layout.setContentsMargins(16, 14, 16, 14)
+        self._instructions_layout.setSpacing(8)
+        self._instructions_layout.addStretch()
+        settings_index = self._tab_widget.indexOf(self._settings_container) if self._settings_container else -1
+        insert_at = settings_index if settings_index != -1 else self._tab_widget.count()
+        self._tab_widget.insertTab(insert_at, self._instructions_container, "Instructions")
+        return self._instructions_layout
+
     def add_instructions_widget(self, widget: QWidget) -> None:
         """Prepend a widget into the Instructions tab (before the trailing stretch)."""
-        self._instructions_layout.insertWidget(self._instructions_layout.count() - 1, widget)
+        il = self.add_instructions_tab()
+        il.insertWidget(il.count() - 1, widget)
 
     def add_instructions_layout(self, layout: QLayout) -> None:
         """Prepend a sub-layout into the Instructions tab (before the trailing stretch)."""
-        self._instructions_layout.insertLayout(self._instructions_layout.count() - 1, layout)
+        il = self.add_instructions_tab()
+        il.insertLayout(il.count() - 1, layout)
 
     def add_settings_tab(self) -> QVBoxLayout:
         """Create the optional Settings tab on demand and return its layout."""

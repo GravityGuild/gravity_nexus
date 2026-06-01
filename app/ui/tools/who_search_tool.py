@@ -24,13 +24,12 @@ class WhoSearchTool(QWidget):
 
         self._card = ToolCard(
             "Character Search (/t who)",
-            "Use /t who in game to search for a guild member's character info.",
+            "Use <b>/t who</b> in game to search for a character's info",
             enabled=saved_enabled,
         )
         self._card.enabled_changed.connect(self._on_enabled_changed)
 
         self._build_overview()
-        self._build_instructions()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -42,31 +41,15 @@ class WhoSearchTool(QWidget):
 
     def _build_overview(self) -> None:
         self._card.add_overview_widget(ThemedLabel(
-            "Opens a character search popup when you type /t who in game. "
-            "Search by character name and select a result to view their character info, "
-            "DKP, alts, and recent items.",
+            "Use <b>/t who</b> to open a search bar to find the current character info for guild members.",
             font_size=FontSize.SMALL,
             color_role=ColorRole.TEXT_SECONDARY,
             word_wrap=True,
         ))
-
-    def _build_instructions(self) -> None:
-        self._card.add_instructions_widget(ThemedLabel(
-            "Type the following in EverQuest to trigger the who search:",
-            color_role=ColorRole.TEXT_PRIMARY,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(ThemedLabel(
-            "/t who",
-            color_role=ColorRole.TEXT_SECONDARY,
+        self._card.add_overview_widget(ThemedLabel(
+            "Autocomplete options can be selected with arrow keys, clicked on or tab completed when one option remains.",
             font_size=FontSize.SMALL,
-            word_wrap=True,
-        ))
-        self._card.add_instructions_widget(HLine())
-        self._card.add_instructions_widget(ThemedLabel(
-            "A search bar will appear. Start typing a character name to see suggestions, "
-            "then press Enter or click a suggestion to view the character overlay.",
-            color_role=ColorRole.TEXT_PRIMARY,
+            color_role=ColorRole.TEXT_SECONDARY,
             word_wrap=True,
         ))
 
