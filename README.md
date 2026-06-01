@@ -21,7 +21,7 @@ Gravity Nexus is a desktop companion app for Gravity guild members. It provides 
 
 ### Steps
 
-1. Download the latest `GravityNexus_Setup_x.x.x.exe` installer from the [Releases](https://github.com/GravityGuild/gravity_nexus/releases) page.
+1. Download the latest `GravityNexus_Setup_x.x.x.exe` installer from the [Latest Release](https://github.com/GravityGuild/gravity_nexus/releases/latest).
 2. Run `GravityNexus_Setup_x.x.x.exe` and follow the on-screen prompts.
 3. Launch **Gravity Nexus** from the Start Menu or Desktop shortcut.
 
