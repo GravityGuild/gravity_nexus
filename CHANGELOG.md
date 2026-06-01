@@ -15,14 +15,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 ### Added
-- Pop up search bar widget
 - Overlay windows now have individual accept/cancel buttons on them when in positioning mode
-- Added better default layout
-- Item search tool
+- Overlay windows can be individually shown for positioning
+- New "Tell Commands" that are triggered using /t with a command from in game
+  - `/t who`: Open search bar to look up character data
+  - `/t whome`: Lookup your own character data
+  - `/t item`: Open search bar to look up item history
+  - `/t dkp`: Open search bar to look up members dkp
+  - `/t dkpme`: Look up your own dkp
+  - `/t dkptop`: Get a leaderboard of top dkp memebers
 
 ### Changed
-- Updated how default layouts get managed and stored
-- Updated to coordinator based architecture to clean up main window code
+- Updated default overlay window layout
+- Added new notification card for when updates are available
+
+## Fixed
+- Fixed a bug causing you to need to re-authenticate too often
+- Overlay opacity now only applies to the background of the overlay
+
 
 ## v0.2.0
 

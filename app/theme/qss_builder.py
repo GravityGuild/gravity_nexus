@@ -492,19 +492,15 @@ QSlider::sub-page:horizontal {{ background: rgba(87, 199, 255, 120); border-radi
     border-radius: 10px;
 }}
 /* ═══ OVERLAY WINDOWS ══════════════════════════════════════════════════════ */
-#BaseOverlay {{
-    background: rgb(8, 17, 32);
-    border: 1px solid rgba(87, 199, 255, 70);
-    border-radius: 8px;
-}}
+/* Background and border are painted in _OverlayFrame.paintEvent so that
+   the opacity setting only affects the background, not child widgets. */
+#BaseOverlay {{ background: transparent; border: none; }}
 #OverlayHandleBar {{
-    background: rgba(22, 43, 77, 180);
-    border-bottom: 1px solid rgba(87, 199, 255, 40);
+    background: transparent;
     border-top-left-radius: 8px;
     border-top-right-radius: 8px;
-    min-height: 24px;
-    max-height: 24px;
 }}
+#OverlayHandleBar QPushButton {{ min-height: 0px; padding: 2px; }}
 /* Badge used in overlays to highlight a count / summary */
 #OverlayBadge {{
     background: rgba(216, 179, 106, 40);
