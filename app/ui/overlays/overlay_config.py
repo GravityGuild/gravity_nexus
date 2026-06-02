@@ -84,22 +84,33 @@ def resolve_default_position(
     return x, y
 
 
+# These should be in alphabetical order by label so we don't need to sort them when displaying
 OVERLAY_CONFIGS: list[OverlayConfig] = [
     OverlayConfig(
-        "raid_submit", "Raid Submit", (300, 450),
-        h_align=HAlign.RIGHT,  v_align=VAlign.CENTER,
-        h_offset=Offset.pct(10), v_offset=Offset.pct(0),
+        "dkp_lookup", "DKP Lookup", (380, 200),
+        h_align=HAlign.LEFT, v_align=VAlign.CENTER,
+        h_offset=Offset.pct(15), v_offset=Offset.pct(0),
     ),
     OverlayConfig(
-        "who_lookup", "Who Lookup", (325, 400),
-        h_align=HAlign.LEFT,   v_align=VAlign.CENTER,
+        "dkp_top", "DKP Top", (380, 380),
+        h_align=HAlign.LEFT, v_align=VAlign.CENTER,
+        h_offset=Offset.pct(15), v_offset=Offset.pct(0),
+    ),
+    OverlayConfig(
+        "item_history", "Item History", (420, 300),
+        h_align=HAlign.LEFT, v_align=VAlign.CENTER,
         h_offset=Offset.pct(15), v_offset=Offset.pct(0),
     ),
     OverlayConfig(
         "toolbar", "Quick Toolbar", (150, 80),
         feature_flag="quick_toolbar",
-        h_align=HAlign.RIGHT,  v_align=VAlign.TOP,
+        h_align=HAlign.RIGHT, v_align=VAlign.TOP,
         h_offset=Offset.pct(2), v_offset=Offset.pct(2),
+    ),
+    OverlayConfig(
+        "raid_submit", "Raid Submit", (300, 450),
+        h_align=HAlign.RIGHT,  v_align=VAlign.CENTER,
+        h_offset=Offset.pct(10), v_offset=Offset.pct(0),
     ),
     OverlayConfig(
         "search_bar", "Search Bar", (DEFAULT_SEARCH_BAR_WIDTH, 54),
@@ -107,6 +118,11 @@ OVERLAY_CONFIGS: list[OverlayConfig] = [
         min_width=350,
         h_align=HAlign.CENTER, v_align=VAlign.TOP,
         h_offset=Offset.px(0), v_offset=Offset.pct(30),
+    ),
+    OverlayConfig(
+        "who_lookup", "Who Lookup", (325, 400),
+        h_align=HAlign.LEFT,   v_align=VAlign.CENTER,
+        h_offset=Offset.pct(15), v_offset=Offset.pct(0),
     ),
 ]
 

@@ -76,6 +76,7 @@ from ui.loading_spinner import LoadingSpinner
 from ui.main_window import MainWindow
 from utils.platform_utils import get_log_dir, set_app_user_model_id
 from utils.resource_utils import get_asset
+from utils.tray_notifier import TrayNotifier
 
 # ── Composition root — only place that imports concrete service classes ────────
 from core.registry import registry
@@ -270,7 +271,6 @@ def main() -> int:
     auth = AuthManager(bot_base_url=gravity_bot_url, website_base_url=website_base_url)
     registry.register(IAuthService, auth)
     api = ApiClient(auth, gravity_bot_url)
-    update_svc.set_api_client(api)
 
     silent_ok = _run_silent_login(auth)
 
@@ -400,14 +400,11 @@ def main() -> int:
     app.setProperty("tray_icon", tray)
 
     # ── Update service ────────────────────────────────────────────────────────
-    update_svc.update_available.connect(
-        lambda version, _asset: tray.showMessage(
-            "Gravity Nexus",
-            f"Update available: v{version}. Go to Settings → General to install.",
-            QSystemTrayIcon.MessageIcon.Information,
-            8000,
-        ) if tray.supportsMessages() else None
-    )
+    tray_notifier = TrayNotifier(icon_path=get_asset("icons/only_logo.ico"), parent=app)
+    tray_notifier.download_requested.connect(update_svc.download_update)
+    tray_notifier.install_requested.connect(update_svc.install_and_restart)
+    update_svc.update_available.connect(tray_notifier.show_update_available)
+    update_svc.update_downloaded.connect(tray_notifier.show_update_ready)
     update_svc.restart_requested.connect(window.force_quit)
     update_svc.start()
 

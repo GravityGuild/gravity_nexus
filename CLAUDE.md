@@ -18,13 +18,16 @@ Windows desktop app (PySide6/Qt) for Project 1999 EverQuest — log parsing, rai
 ```bash
 venv\Scripts\activate
 pip install -r requirements.txt
+pip install -r requirements-dev.txt  # extra dev tooling (release wizard, etc.)
 python scripts/download_fonts.py   # one-time Orbitron font download
 python app/main.py                 # run
 python build_nuitka.py             # build standalone exe
-python release.py                  # update release files and build installer
+python release.py                  # build exe + installer (non-interactive)
+python release_wizard.py           # interactive release wizard (recommended)
 ```
 
 Dev `.env` at project root: `EQDKP_WEBSITE_URL`, `GRAVITY_BOT_URL` (both default to `https://gravityp99.com`).
+Add `GITHUB_TOKEN` (repo scope) for `release_wizard.py` to publish GitHub draft releases.
 
 ## Build and Release
 
@@ -43,3 +46,5 @@ Dev `.env` at project root: `EQDKP_WEBSITE_URL`, `GRAVITY_BOT_URL` (both default
 - **[Settings](docs/settings.md)** — `AppSettings` dataclass tree persisted via `QSettings` (Windows registry).
 - **[Feature Flags](docs/feature-flags.md)** — add to `FEATURE_REGISTRY` in `app/feature_flags.py`; check with `feature_enabled()`.
 - **[Gravity Bot Service](docs/gravity-bot-service.md)** — persistent WebSocket with auto-reconnect; REST calls on background threads.
+- **[Coordinators](docs/coordinators.md)** — feature delegates that keep logic out of `MainWindow`; read this when adding a new overlay, log matcher, or signal handler.
+- **[Raid Tools](docs/raid-tools.md)** — collapsible tool cards on the Raid Tools page; read this when adding a new player-facing log-triggered feature that needs enable/disable, instructions, or settings.

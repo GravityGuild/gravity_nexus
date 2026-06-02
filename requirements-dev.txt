@@ -1,0 +1,5 @@
+# Dev-only tooling — not installed in the build venv, not bundled into the exe
+# Install with: pip install -r requirements-dev.txt
+
+# Interactive release wizard (release_wizard.py)
+questionary>=2.0.0

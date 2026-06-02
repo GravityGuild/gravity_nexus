@@ -206,16 +206,16 @@ class Sidebar(QWidget):
     # ── UI ─────────────────────────────────────────────────────────────────────
 
     def _build_ui(self) -> None:
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
 
-        # layout.addWidget(self._build_logo())
-        # layout.addSpacing(8)
-        layout.addWidget(self._build_nav_section())
-        layout.addStretch()
-        layout.addWidget(self._build_profile_section())
-        layout.addSpacing(8)
+        # self._layout.addWidget(self._build_logo())
+        # self._layout.addSpacing(8)
+        self._layout.addWidget(self._build_nav_section())
+        self._layout.addStretch()
+        self._layout.addWidget(self._build_profile_section())
+        self._layout.addSpacing(8)
 
     def _build_logo(self) -> QWidget:
         logo_area = QWidget()
@@ -285,6 +285,12 @@ class Sidebar(QWidget):
         self._profile_section = _ProfileSection()
         self._profile_section.clicked.connect(self._on_profile_clicked)
         return self._profile_section
+
+    def set_update_banner(self, banner: QWidget) -> None:
+        """Insert the update banner just above the profile section."""
+        # Layout order: [nav_section, stretch, profile_section, spacing]
+        # profile_section is at count - 2; insert banner before it.
+        self._layout.insertWidget(self._layout.count() - 2, banner)
 
     def eventFilter(self, obj, event: QEvent) -> bool:  # noqa: ANN001
         if (

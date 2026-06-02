@@ -13,7 +13,7 @@
 
 ; VERSION — keep this in sync with app/_version.py (__version__)
 #define AppName        "Gravity Nexus"
-#define AppVersion     "0.2.0"
+#define AppVersion     "0.3.0"
 #define AppPublisher   "GravityNexus"
 #define AppURL         "https://github.com/GravityGuild/gravity_nexus"
 #define AppExeName     "GravityNexus.exe"
@@ -211,8 +211,9 @@ begin
     RegDeleteKeyIncludingSubkeys(HKCU, 'Software\GravityNexus');
 
     // Windows Credential Manager entries created by Python keyring (service "gravity_nexus").
-    // keyring stores two compound-target entries: gravity_nexus/__last_user__ and
-    // gravity_nexus/<username>, so we enumerate all matching targets and delete each one.
+    // keyring stores compound-target entries: gravity_nexus/__last_user__,
+    // gravity_nexus/<username> (refresh token), and gravity_nexus/<username>__access__
+    // (access token), so we enumerate all matching targets and delete each one.
     PSCmd := 'cmdkey /list | Select-String ''gravity_nexus'' | ' +
              'ForEach-Object { ' +
                '$t = if ($_ -match ''target=(\S+)'') { $Matches[1] } ' +

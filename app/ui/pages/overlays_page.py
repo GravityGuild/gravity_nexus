@@ -20,6 +20,7 @@ from services.protocols import ISettingsService
 from services.mock_data_provider import MockDataProvider
 from theme.colors import ERROR, SUCCESS
 from ui.cards.settings_card import SettingsCard
+from ui.overlays.overlay_config import OVERLAY_CONFIGS
 from ui.widgets.icon_label import AppIcon, icon_pixmap, inline_icon_html
 from ui.widgets.themed_button import ThemedButton
 from ui.widgets.themed_widgets import NoScrollSlider
@@ -36,9 +37,17 @@ class OverlaysPage(QWidget):
     #: Emitted when the user cancels positioning without saving.
     cancel_position_overlays_requested = Signal()
 
+    #: Emitted when the user wants to position a single overlay by key.
+    position_single_overlay_requested = Signal(str)
+
+    #: Emitted when the user saves from the in-page button for a single overlay.
+    save_single_overlay_requested = Signal(str)
+
+    #: Emitted when the user cancels from the in-page button for a single overlay.
+    cancel_single_overlay_requested = Signal(str)
+
     #: Emitted in real-time as the opacity slider moves (value 0.0 – 1.0).
     opacity_changed = Signal(float)
-
 
     def __init__(
         self,
@@ -59,6 +68,9 @@ class OverlaysPage(QWidget):
         self._positioning_active = False
         self._toggle_always_top: Optional[ToggleSwitch] = None
         self._toggle_click_through: Optional[ToggleSwitch] = None
+        # key → (label_btn, save_btn, cancel_btn)
+        self._single_btn_groups: dict[str, tuple[ThemedButton, ThemedButton, ThemedButton]] = {}
+        self._single_label_btns: list[ThemedButton] = []
         self._build_ui()
         self._load_values()
 
@@ -94,14 +106,13 @@ class OverlaysPage(QWidget):
         _check_icon = inline_icon_html(AppIcon.CHECK_BOLD, size=13, color=SUCCESS)
         position_card = SettingsCard(
             "Overlay Positioning",
-            f"Show all overlay windows as draggable placeholders so you can arrange them on screen."
-            f" Click {_check_icon} Save Positions &nbsp;when you are done."
+            f"Show overlay windows as draggable placeholders so you can move and resize them."
         )
 
         vl.addWidget(position_card)
 
         pos_btn_row = QHBoxLayout()
-        self._position_btn = ThemedButton("Position Overlays", ThemedButton.VARIANT_SECONDARY)
+        self._position_btn = ThemedButton("Position All Overlays", ThemedButton.VARIANT_SECONDARY)
         self._position_btn.setIcon(self._position_overlay_icon)
         self._position_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
         self._position_btn.clicked.connect(self._toggle_positioning)
@@ -115,6 +126,37 @@ class OverlaysPage(QWidget):
         pos_btn_row.addWidget(self._cancel_position_btn)
         pos_btn_row.addStretch()
         position_card.add_layout(pos_btn_row)
+
+        for cfg in OVERLAY_CONFIGS:
+            individual_row = QHBoxLayout()
+            individual_row.setSpacing(2)
+
+            if cfg.feature_flag and not feature_enabled(cfg.feature_flag, self._svc.settings):
+                continue
+
+            label_btn = ThemedButton(cfg.label, ThemedButton.VARIANT_GHOST)
+            label_btn.clicked.connect(lambda checked=False, k=cfg.key: self._open_single_overlay(k))
+
+            save_btn = ThemedButton(cfg.label, ThemedButton.VARIANT_PRIMARY)
+            save_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=ThemedButton.ICON_SIZE, color=SUCCESS)))
+            save_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
+            save_btn.clicked.connect(lambda checked=False, k=cfg.key: self._save_single_overlay(k))
+            save_btn.setVisible(False)
+
+            cancel_btn = ThemedButton("Cancel", ThemedButton.VARIANT_GHOST)
+            cancel_btn.setIcon(QIcon(icon_pixmap(AppIcon.CLOSE, size=ThemedButton.ICON_SIZE, color=ERROR)))
+            cancel_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
+            cancel_btn.clicked.connect(lambda checked=False, k=cfg.key: self._cancel_single_overlay(k))
+            cancel_btn.setVisible(False)
+
+            individual_row.addWidget(label_btn)
+            individual_row.addWidget(save_btn)
+            individual_row.addWidget(cancel_btn)
+            self._single_btn_groups[cfg.key] = (label_btn, save_btn, cancel_btn)
+            self._single_label_btns.append(label_btn)
+
+            individual_row.addStretch()
+            position_card.add_layout(individual_row)
 
         # ── Card: Global overlay settings ─────────────────────────────────────
         global_card = SettingsCard("Global Overlay Settings", "Applied to all overlay windows.")
@@ -211,12 +253,18 @@ class OverlaysPage(QWidget):
             self._position_btn.setText("Save Positions")
             self._position_btn.setProperty("variant", ThemedButton.VARIANT_PRIMARY)
             self._cancel_position_btn.setVisible(True)
+            for key in self._single_btn_groups:
+                self._deactivate_single_btn(key)
+            for btn in self._single_label_btns:
+                btn.setEnabled(False)
         else:
             self._position_btn.setIcon(self._position_overlay_icon)
             self._position_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
             self._position_btn.setText("Position Overlays")
             self._position_btn.setProperty("variant", ThemedButton.VARIANT_SECONDARY)
             self._cancel_position_btn.setVisible(False)
+            for btn in self._single_label_btns:
+                btn.setEnabled(True)
         # Re-polish so the style sheet picks up the new variant property
         self._position_btn.style().unpolish(self._position_btn)
         self._position_btn.style().polish(self._position_btn)
@@ -232,6 +280,8 @@ class OverlaysPage(QWidget):
         self._position_btn.style().unpolish(self._position_btn)
         self._position_btn.style().polish(self._position_btn)
         self._cancel_position_btn.setVisible(False)
+        for btn in self._single_label_btns:
+            btn.setEnabled(True)
         self.cancel_position_overlays_requested.emit()
 
     def reset_positioning_button(self) -> None:
@@ -244,4 +294,40 @@ class OverlaysPage(QWidget):
         self._position_btn.style().unpolish(self._position_btn)
         self._position_btn.style().polish(self._position_btn)
         self._cancel_position_btn.setVisible(False)
+        for btn in self._single_label_btns:
+            btn.setEnabled(True)
+
+    def on_single_overlay_dismissed(self, key: str) -> None:
+        """Called by MainWindow when a single overlay's own Save/Cancel button is used."""
+        self._deactivate_single_btn(key)
+
+    def _open_single_overlay(self, key: str) -> None:
+        self._activate_single_btn(key)
+        self.position_single_overlay_requested.emit(key)
+
+    def _save_single_overlay(self, key: str) -> None:
+        self._deactivate_single_btn(key)
+        self.save_single_overlay_requested.emit(key)
+
+    def _cancel_single_overlay(self, key: str) -> None:
+        self._deactivate_single_btn(key)
+        self.cancel_single_overlay_requested.emit(key)
+
+    def _activate_single_btn(self, key: str) -> None:
+        group = self._single_btn_groups.get(key)
+        if group is None:
+            return
+        label_btn, save_btn, cancel_btn = group
+        label_btn.setVisible(False)
+        save_btn.setVisible(True)
+        cancel_btn.setVisible(True)
+
+    def _deactivate_single_btn(self, key: str) -> None:
+        group = self._single_btn_groups.get(key)
+        if group is None:
+            return
+        label_btn, save_btn, cancel_btn = group
+        label_btn.setVisible(True)
+        save_btn.setVisible(False)
+        cancel_btn.setVisible(False)
 

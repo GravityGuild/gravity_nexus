@@ -62,6 +62,7 @@ class SettingsService:
         s.general.minimize_to_tray = self._get(q, "minimize_to_tray", s.general.minimize_to_tray)
         s.general.start_with_windows = self._get(q, "start_with_windows", s.general.start_with_windows)
         s.general.check_for_updates = self._get(q, "check_for_updates", s.general.check_for_updates)
+        s.general.update_channel = self._get(q, "update_channel", s.general.update_channel)
         s.general.last_update_check_timestamp = float(self._get(q, "last_update_check_timestamp", s.general.last_update_check_timestamp))
         s.general.update_check_interval_hours = int(self._get(q, "update_check_interval_hours", s.general.update_check_interval_hours))
         s.general.debug_logging = self._get(q, "debug_logging", s.general.debug_logging)
@@ -69,6 +70,8 @@ class SettingsService:
         s.general.reduce_update_rate_in_background = self._get(
             q, "reduce_update_rate_in_background", s.general.reduce_update_rate_in_background
         )
+        s.general.pending_installer_path    = self._get(q, "pending_installer_path",    s.general.pending_installer_path)
+        s.general.pending_installer_version = self._get(q, "pending_installer_version", s.general.pending_installer_version)
         q.endGroup()
 
         # Overlay
@@ -154,6 +157,11 @@ class SettingsService:
         s.who_lookup.show_own_character = self._get(q, "show_own_character", s.who_lookup.show_own_character)
         q.endGroup()
 
+        # Item Search
+        q.beginGroup("item_search")
+        s.item_search.enabled = self._get(q, "enabled", s.item_search.enabled)
+        q.endGroup()
+
         # Feature Flags
         q.beginGroup("feature_flags")
         flags_raw = q.value("flags")
@@ -183,11 +191,14 @@ class SettingsService:
         q.setValue("minimize_to_tray", s.general.minimize_to_tray)
         q.setValue("start_with_windows", s.general.start_with_windows)
         q.setValue("check_for_updates", s.general.check_for_updates)
+        q.setValue("update_channel", s.general.update_channel)
         q.setValue("last_update_check_timestamp", s.general.last_update_check_timestamp)
         q.setValue("update_check_interval_hours", s.general.update_check_interval_hours)
         q.setValue("debug_logging", s.general.debug_logging)
         q.setValue("hardware_accelerated", s.general.hardware_accelerated)
         q.setValue("reduce_update_rate_in_background", s.general.reduce_update_rate_in_background)
+        q.setValue("pending_installer_path",    s.general.pending_installer_path)
+        q.setValue("pending_installer_version", s.general.pending_installer_version)
         q.endGroup()
 
         q.beginGroup("overlay")
@@ -243,6 +254,10 @@ class SettingsService:
         q.beginGroup("who_lookup")
         q.setValue("enabled", s.who_lookup.enabled)
         q.setValue("show_own_character", s.who_lookup.show_own_character)
+        q.endGroup()
+
+        q.beginGroup("item_search")
+        q.setValue("enabled", s.item_search.enabled)
         q.endGroup()
 
         q.beginGroup("feature_flags")

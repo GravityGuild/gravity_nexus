@@ -314,6 +314,25 @@ class AdvancedPage(QWidget):
             self._reduce_rate_toggle.toggled.connect(self._on_reduce_rate_toggled)
         vl.addWidget(perf_card)
 
+        # ── Card: Software Updates ────────────────────────────────────────────
+        updates_card = SettingsCard(
+            "Software Updates",
+            "Control which GitHub releases are considered when checking for updates.",
+        )
+        channel_row = QHBoxLayout()
+        channel_lbl = ThemedLabel("Update channel", color_role=ColorRole.TEXT_PRIMARY)
+        channel_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._update_channel_combo = ThemedComboBox()
+        self._update_channel_combo.addItem("Stable (Recommended)", "stable")
+        self._update_channel_combo.addItem("Latest / Pre-release", "pre-release")
+        current_channel = self._svc.settings.general.update_channel
+        self._update_channel_combo.setCurrentIndex(0 if current_channel == "stable" else 1)
+        self._update_channel_combo.currentIndexChanged.connect(self._on_update_channel_changed)
+        channel_row.addWidget(channel_lbl)
+        channel_row.addWidget(self._update_channel_combo)
+        updates_card.add_layout(channel_row)
+        vl.addWidget(updates_card)
+
         danger_card = SettingsCard("⚠ Danger Zone", "Irreversible operations.")
         reset_btn = ThemedButton("Reset All Settings", ThemedButton.VARIANT_DANGER)
         reset_btn.clicked.connect(self._on_reset_settings)
@@ -441,6 +460,11 @@ class AdvancedPage(QWidget):
     def _on_reduce_rate_toggled(self, enabled: bool) -> None:
         """Persist the reduce-update-rate-in-background preference."""
         self._svc.settings.general.reduce_update_rate_in_background = enabled
+        self._svc.save()
+
+    def _on_update_channel_changed(self) -> None:
+        """Persist the selected update channel."""
+        self._svc.settings.general.update_channel = self._update_channel_combo.currentData()
         self._svc.save()
 
     def _on_reset_settings(self) -> None:

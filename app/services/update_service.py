@@ -1,4 +1,4 @@
-"""UpdateService — checks Gravity Bot API for new versions and manages installation."""
+"""UpdateService — checks GitHub Releases for new versions and manages installation."""
 from __future__ import annotations
 
 import logging
@@ -7,7 +7,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 import requests
 
@@ -15,47 +15,69 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
 from _version import __version__
 
-if TYPE_CHECKING:
-    from auth.api_client import ApiClient
-
 log = logging.getLogger(__name__)
 
-_LATEST_PATH = "/api/v1/updates/latest"
-_DOWNLOAD_PATH = "/api/v1/updates/download/v{version}"
+_GITHUB_REPO = "https://api.github.com/repos/GravityGuild/gravity_nexus"
+_RELEASES_LATEST = f"{_GITHUB_REPO}/releases/latest"
+_RELEASES_LIST = f"{_GITHUB_REPO}/releases"
 _USER_AGENT = f"GravityNexus/{__version__}"
+_GH_HEADERS = {
+    "User-Agent": _USER_AGENT,
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+}
+
+_PRE_RANK = {"alpha": 0, "beta": 1, "rc": 2}
 
 
-def _parse_version(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in v.lstrip("v").split("."))
+def _parse_version(v: str) -> tuple:
+    """Parse a semver string into a comparable tuple.
+
+    Pre-releases sort below their stable counterpart: 1.0.0 > 1.0.0-beta > 1.0.0-alpha.
+    A newer base version always wins: 1.0.1-alpha > 1.0.0.
+    """
+    v = v.lstrip("v")
+    if "-" in v:
+        base, pre_part = v.split("-", 1)
+        numeric = tuple(int(x) for x in base.split("."))
+        tokens = pre_part.split(".")
+        pre_type = tokens[0].lower()
+        pre_num = int(tokens[1]) if len(tokens) > 1 and tokens[1].isdigit() else 0
+        pre_rank = _PRE_RANK.get(pre_type, -1)
+        return numeric + (0, pre_rank, pre_num)
+    return tuple(int(x) for x in v.split(".")) + (1, 0, 0)
 
 
 class _UpdateCheckerThread(QThread):
-    """Background thread: fetches latest release from Gravity Bot API and compares versions."""
+    """Background thread: fetches the latest release from GitHub and compares versions."""
 
-    result = Signal(str, str)  # (version, asset_name)
+    result = Signal(str, str)  # (version, download_url)
     no_update = Signal()
     error = Signal(str)
 
-    def __init__(self, base_url: str, token: str, parent: Optional[QObject] = None) -> None:
+    def __init__(self, channel: str, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
-        self._base_url = base_url
-        self._token = token
+        self._channel = channel
 
     def run(self) -> None:
         try:
-            url = f"{self._base_url}{_LATEST_PATH}"
-            headers = {
-                "User-Agent": _USER_AGENT,
-                "Authorization": f"Bearer {self._token}",
-            }
-            resp = requests.get(url, headers=headers, timeout=15)
-            resp.raise_for_status()
-            data = resp.json()
+            if self._channel == "pre-release":
+                resp = requests.get(_RELEASES_LIST, headers=_GH_HEADERS, timeout=15)
+                resp.raise_for_status()
+                releases = resp.json()
+                if not releases:
+                    self.error.emit("No releases found on GitHub")
+                    return
+                data = releases[0]
+            else:
+                resp = requests.get(_RELEASES_LATEST, headers=_GH_HEADERS, timeout=15)
+                resp.raise_for_status()
+                data = resp.json()
 
-            tag = data.get("version", "")
+            tag = data.get("tag_name", "")
             latest = tag.lstrip("v")
             if not latest:
-                self.error.emit("Invalid version in API response")
+                self.error.emit("Invalid version in GitHub release response")
                 return
 
             try:
@@ -69,19 +91,18 @@ class _UpdateCheckerThread(QThread):
                 self.no_update.emit()
                 return
 
-            assets = data.get("assets", [])
-            asset_name = ""
-            for asset in assets:
+            download_url = ""
+            for asset in data.get("assets", []):
                 name = asset.get("name", "")
                 if name.startswith("GravityNexus_Setup_") and name.endswith(".exe"):
-                    asset_name = name
+                    download_url = asset.get("browser_download_url", "")
                     break
 
-            if not asset_name:
+            if not download_url:
                 self.error.emit(f"No Windows installer asset found for release {latest}")
                 return
 
-            self.result.emit(latest, asset_name)
+            self.result.emit(latest, download_url)
 
         except requests.RequestException as exc:
             self.error.emit(f"Network error during update check: {exc}")
@@ -90,7 +111,7 @@ class _UpdateCheckerThread(QThread):
 
 
 class _UpdateDownloaderThread(QThread):
-    """Background thread: streams installer download to a temp directory."""
+    """Background thread: streams installer download from a GitHub asset URL."""
 
     progress = Signal(int)  # 0–100
     done = Signal(str)      # absolute path to installer
@@ -99,16 +120,12 @@ class _UpdateDownloaderThread(QThread):
     def __init__(
         self,
         version: str,
-        asset_name: str,
-        base_url: str,
-        token: str,
+        download_url: str,
         parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
         self._version = version
-        self._asset_name = asset_name
-        self._base_url = base_url
-        self._token = token
+        self._download_url = download_url
 
     def run(self) -> None:
         try:
@@ -116,15 +133,16 @@ class _UpdateDownloaderThread(QThread):
             dest_dir.mkdir(exist_ok=True)
             dest = dest_dir / f"GravityNexus_Setup_{self._version}.exe"
 
-            url = f"{self._base_url}{_DOWNLOAD_PATH.format(version=self._version)}"
-            headers = {
-                "User-Agent": _USER_AGENT,
-                "Authorization": f"Bearer {self._token}",
-            }
+            for old in dest_dir.glob("GravityNexus_Setup_*.exe"):
+                if old != dest:
+                    try:
+                        old.unlink()
+                    except OSError:
+                        pass
+
             resp = requests.get(
-                url,
-                headers=headers,
-                params={"asset": self._asset_name},
+                self._download_url,
+                headers={"User-Agent": _USER_AGENT},
                 stream=True,
                 timeout=120,
             )
@@ -153,22 +171,21 @@ class _UpdateDownloaderThread(QThread):
 
 
 class UpdateService(QObject):
-    """Manages application update checking and installation.
+    """Manages application update checking and installation via GitHub Releases.
 
     Lifecycle:
-        1. ``set_api_client(api)`` — call after the ApiClient is created to wire up
-           the authenticated HTTP client.
-        2. ``start()`` — call after the main window is visible; schedules the
-           first background check based on ``update_check_interval_hours``.
-        3. ``check_for_updates()`` — fires ``_UpdateCheckerThread`` immediately.
-        4. ``download_update(version, asset_name)`` — fires ``_UpdateDownloaderThread``.
-        5. ``install_and_restart(path)`` — launches installer silently then emits
+        1. ``start()`` — call after the main window is visible; runs a background
+           check immediately if ``check_for_updates`` is enabled in settings.
+        2. ``check_for_updates()`` — fires ``_UpdateCheckerThread`` immediately.
+        3. ``download_update(version, download_url)`` — fires ``_UpdateDownloaderThread``.
+        4. ``install_and_restart(path)`` — launches installer silently then emits
            ``restart_requested`` so the composition root can call
            ``window.force_quit()``.
-        6. ``shutdown()`` — stop all background threads on app close.
+        5. ``shutdown()`` — stop all background threads on app close.
     """
 
-    update_available = Signal(str, str)   # (version, asset_name)
+    update_available = Signal(str, str)   # (version, download_url)
+    download_started = Signal(str)        # (version,)
     update_downloaded = Signal(str, str)  # (version, installer_path)
     download_progress = Signal(int)       # 0–100
     update_status = Signal(str)
@@ -178,76 +195,84 @@ class UpdateService(QObject):
     def __init__(self, settings_svc) -> None:
         super().__init__()
         self._settings_svc = settings_svc
-        self._api_client: Optional[ApiClient] = None
         self._checker: Optional[_UpdateCheckerThread] = None
         self._downloader: Optional[_UpdateDownloaderThread] = None
-        self._schedule_timer: Optional[QTimer] = None
+        self._periodic_timer: Optional[QTimer] = None
+        self._downloading_version: str = ""
+        self._downloading_url: str = ""
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
-    def set_api_client(self, api_client: ApiClient) -> None:
-        self._api_client = api_client
-
     def start(self) -> None:
-        """Schedule or immediately run the first update check."""
-        if not self._settings_svc.settings.general.check_for_updates:
-            return
-        if self._api_client is None:
-            log.warning("UpdateService.start() called before set_api_client()")
-            return
-
+        """Re-surface any pending installer, check on startup, then schedule periodic checks."""
         general = self._settings_svc.settings.general
-        elapsed = time.time() - general.last_update_check_timestamp
-        interval_secs = general.update_check_interval_hours * 3600
 
-        if elapsed >= interval_secs:
-            self.check_for_updates()
-        else:
-            delay_ms = int((interval_secs - elapsed) * 1000)
-            self._schedule_timer = QTimer(self)
-            self._schedule_timer.setSingleShot(True)
-            self._schedule_timer.timeout.connect(self.check_for_updates)
-            self._schedule_timer.start(delay_ms)
-            log.debug(
-                "Update check scheduled in %.1f hours",
-                (interval_secs - elapsed) / 3600,
-            )
+        # Re-surface any previously downloaded installer that hasn't been applied yet.
+        if general.pending_installer_path and general.pending_installer_version:
+            path = Path(general.pending_installer_path)
+            if path.exists() and _parse_version(__version__) < _parse_version(general.pending_installer_version):
+                _v, _p = general.pending_installer_version, str(path)
+                # Defer until the event loop is running so win11toast fires in the right context.
+                QTimer.singleShot(0, lambda: self.update_downloaded.emit(_v, _p))
+            else:
+                general.pending_installer_path = ""
+                general.pending_installer_version = ""
+                self._settings_svc.save()
+
+        # Re-surface a previously found update that the user hasn't downloaded yet.
+        if (
+            general.available_update_version
+            and general.available_update_url
+            and _parse_version(general.available_update_version) > _parse_version(__version__)
+        ):
+            _v, _u = general.available_update_version, general.available_update_url
+            QTimer.singleShot(0, lambda: self.update_available.emit(_v, _u))
+
+        if not general.check_for_updates:
+            return
+
+        self.check_for_updates()
+
+        interval_ms = general.update_check_interval_hours * 3600 * 1000
+        self._periodic_timer = QTimer(self)
+        self._periodic_timer.setInterval(interval_ms)
+        self._periodic_timer.timeout.connect(self.check_for_updates)
+        self._periodic_timer.start()
+        log.debug("Periodic update checks scheduled every %d hours", general.update_check_interval_hours)
 
     def check_for_updates(self) -> None:
         """Immediately trigger an update check. No-op if one is already running."""
         if self._checker is not None:
             return
-        if self._api_client is None:
-            log.warning("check_for_updates() called before set_api_client()")
-            return
 
-        log.info("Checking for updates (current: v%s)", __version__)
+        channel = self._settings_svc.settings.general.update_channel
+        log.info("Checking for updates via GitHub (channel: %s, current: v%s)", channel, __version__)
 
-        base_url = self._api_client.base_url
-        token = self._api_client._auth.get_access_token() or ""
-        self._checker = _UpdateCheckerThread(base_url=base_url, token=token, parent=self)
+        self._checker = _UpdateCheckerThread(channel=channel, parent=self)
         self._checker.result.connect(self._on_update_found)
         self._checker.no_update.connect(self._on_no_update)
         self._checker.error.connect(self._on_check_error)
         self._checker.finished.connect(self._on_checker_finished)
         self._checker.start()
 
-    def download_update(self, version: str, asset_name: str) -> None:
-        """Start downloading the installer for *version* identified by *asset_name*."""
+    def download_update(self, version: str, download_url: str) -> None:
+        """Start downloading the installer for *version* from *download_url*."""
         if self._downloader is not None:
-            return
-        if self._api_client is None:
-            log.warning("download_update() called before set_api_client()")
+            self.download_started.emit(version)
             return
 
-        log.info("Downloading update v%s (%s)", version, asset_name)
+        general = self._settings_svc.settings.general
+        general.available_update_version = ""
+        general.available_update_url = ""
+        self._settings_svc.save()
+
+        self._downloading_version = version
+        self._downloading_url = download_url
+        log.info("Downloading update v%s", version)
+        self.download_started.emit(version)
         self.update_status.emit(f"Downloading v{version}…")
 
-        base_url = self._api_client.base_url
-        token = self._api_client._auth.get_access_token() or ""
-        self._downloader = _UpdateDownloaderThread(
-            version, asset_name, base_url, token=token, parent=self
-        )
+        self._downloader = _UpdateDownloaderThread(version, download_url, parent=self)
         self._downloader.progress.connect(self.download_progress)
         self._downloader.done.connect(lambda path: self._on_download_done(version, path))
         self._downloader.error.connect(self._on_download_error)
@@ -257,6 +282,9 @@ class UpdateService(QObject):
     def install_and_restart(self, installer_path: str) -> None:
         """Save settings, launch the installer silently, then signal force-quit."""
         log.info("Launching installer: %s", installer_path)
+        general = self._settings_svc.settings.general
+        general.pending_installer_path = ""
+        general.pending_installer_version = ""
         self._settings_svc.save()
 
         flags = 0
@@ -277,8 +305,8 @@ class UpdateService(QObject):
 
     def shutdown(self) -> None:
         """Stop all background threads before the application exits."""
-        if self._schedule_timer is not None:
-            self._schedule_timer.stop()
+        if self._periodic_timer is not None:
+            self._periodic_timer.stop()
         if self._checker is not None:
             self._checker.quit()
             self._checker.wait(2000)
@@ -289,15 +317,34 @@ class UpdateService(QObject):
     # ── Internal slots ─────────────────────────────────────────────────────────
 
     @Slot(str, str)
-    def _on_update_found(self, version: str, asset_name: str) -> None:
+    def _on_update_found(self, version: str, download_url: str) -> None:
+        general = self._settings_svc.settings.general
+
+        # If this version is already downloaded and ready, don't overwrite the
+        # "Restart & Install" state with a new "Update available" prompt.
+        if (
+            general.pending_installer_version == version
+            and general.pending_installer_path
+            and Path(general.pending_installer_path).exists()
+        ):
+            log.info("Update v%s already downloaded — skipping update_available", version)
+            self._record_check_timestamp()
+            self.update_status.emit(f"v{version} ready to install")
+            return
+
         log.info("Update available: v%s", version)
+        general.available_update_version = version
+        general.available_update_url = download_url
         self._record_check_timestamp()
-        self.update_available.emit(version, asset_name)
+        self.update_available.emit(version, download_url)
         self.update_status.emit(f"Update available: v{version}")
 
     @Slot()
     def _on_no_update(self) -> None:
         log.info("No update available (current: v%s)", __version__)
+        general = self._settings_svc.settings.general
+        general.available_update_version = ""
+        general.available_update_url = ""
         self._record_check_timestamp()
         self.update_status.emit(f"Up to date (v{__version__})")
 
@@ -310,6 +357,10 @@ class UpdateService(QObject):
     @Slot(str, str)
     def _on_download_done(self, version: str, path: str) -> None:
         log.info("Update downloaded: v%s → %s", version, path)
+        general = self._settings_svc.settings.general
+        general.pending_installer_path = path
+        general.pending_installer_version = version
+        self._settings_svc.save()
         self.update_downloaded.emit(version, path)
         self.update_status.emit(f"v{version} ready to install")
 
@@ -318,6 +369,8 @@ class UpdateService(QObject):
         log.error("Download error: %s", msg)
         self.update_error.emit(msg)
         self.update_status.emit("Download failed")
+        if self._downloading_version and self._downloading_url:
+            self.update_available.emit(self._downloading_version, self._downloading_url)
 
     @Slot()
     def _on_checker_finished(self) -> None:
@@ -330,6 +383,8 @@ class UpdateService(QObject):
         if self._downloader is not None:
             self._downloader.deleteLater()
             self._downloader = None
+        self._downloading_version = ""
+        self._downloading_url = ""
 
     def _record_check_timestamp(self) -> None:
         self._settings_svc.settings.general.last_update_check_timestamp = time.time()

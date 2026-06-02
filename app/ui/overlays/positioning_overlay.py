@@ -50,21 +50,21 @@ class PositioningOverlay(BaseOverlayWindow):
         min_size: tuple[int, int] | None = None,
         parent: Optional[QWidget] = None,
     ) -> None:
-        super().__init__(f"{display_label}", parent)
-        self._button_height = 32
-        self._button_width = 32
-
+        super().__init__(f"{display_label}", parent, header_only=not show_body, handle_icon=AppIcon.ARROW_ALL)
         self._overlay_key = overlay_key
+
         if show_body:
             self._build_positioning_content()
+            self._setup_body_drag()
+
         self._build_button_row()
         self.resize(*default_size)
+
         if not show_body:
             self.setFixedHeight(default_size[1])
+
         if min_size is not None:
             self.setMinimumSize(*min_size)
-        self._reposition_buttons()
-        self._setup_body_drag()
 
     # ── Public ─────────────────────────────────────────────────────────────────
 
@@ -92,41 +92,17 @@ class PositioningOverlay(BaseOverlayWindow):
         self._save_btn = ThemedButton("", ThemedButton.VARIANT_PRIMARY)
         self._save_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=14, color=SUCCESS)))
         self._save_btn.setToolTip("Save position")
-        self._save_btn.setFixedSize(self._button_width, self._button_height)
-        self._save_btn.setStyleSheet("min-height: 0px; padding: 2px 4px;")
         self._save_btn.setCursor(Qt.CursorShape.ArrowCursor)
         self._save_btn.clicked.connect(self._on_save)
 
         self._cancel_btn = ThemedButton("", ThemedButton.VARIANT_GHOST)
         self._cancel_btn.setIcon(QIcon(icon_pixmap(AppIcon.CLOSE, size=14)))
         self._cancel_btn.setToolTip("Restore original position")
-        self._cancel_btn.setFixedSize(self._button_width, self._button_height)
-        self._cancel_btn.setStyleSheet("min-height: 0px; padding: 2px 4px;")
         self._cancel_btn.setCursor(Qt.CursorShape.ArrowCursor)
         self._cancel_btn.clicked.connect(self._on_cancel)
 
-        # Float the buttons as direct children of the overlay window so they
-        # don't touch the frame layout.  _reposition_buttons keeps them pinned
-        # to the top-right of the handle bar area whenever the window resizes.
-        self._save_btn.setParent(self)
-        self._cancel_btn.setParent(self)
-        self._save_btn.raise_()
-        self._cancel_btn.raise_()
-        self._save_btn.show()
-        self._cancel_btn.show()
-
-        # Reserve title-text space so the painted title doesn't run into the buttons.
-        # cancel(32) + gap(4) + save(32) + right-pad(4) = 72 px from frame edge
-        self._handle.set_right_reserved(72)
-
-    def _reposition_buttons(self) -> None:
-        """Pin the floating buttons to the top-right of the handle bar area."""
-        _SHADOW = 6   # BaseOverlayWindow outer margin
-        _HANDLE_H = 24
-        y = _SHADOW + 8 + (_HANDLE_H - self._button_height) // 2
-        save_x = self.width() - _SHADOW - 4 - self._button_width
-        self._save_btn.move(save_x, y)
-        self._cancel_btn.move(save_x - 4 - self._button_width, y)
+        self.add_handle_action(self._cancel_btn)
+        self.add_handle_action(self._save_btn)
 
     def _on_save(self) -> None:
         self.saved.emit(self._overlay_key)
@@ -155,10 +131,6 @@ class PositioningOverlay(BaseOverlayWindow):
                 self.stop_drag()
                 return True
         return super().eventFilter(obj, event)
-
-    def resizeEvent(self, event) -> None:  # noqa: ANN001
-        super().resizeEvent(event)
-        self._reposition_buttons()
 
     # ── Painting — dashed border to distinguish from real overlays ─────────────
 

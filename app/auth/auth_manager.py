@@ -1,6 +1,7 @@
 """AuthManager — browser OAuth login, token storage, and silent refresh."""
 from __future__ import annotations
 
+import enum
 import logging
 import secrets
 from datetime import datetime, timezone
@@ -12,8 +13,16 @@ from PySide6.QtGui import QDesktopServices
 
 log = logging.getLogger(__name__)
 
+
+class TokenCheckResult(enum.Enum):
+    VALID = "valid"
+    REJECTED = "rejected"  # permanent — 401/403
+    UNAVAILABLE = "unavailable"  # transient — network error or 5xx
+
+
 KEYRING_SERVICE = "gravity_nexus"
 KEYRING_USER_KEY = "__last_user__"
+KEYRING_ACCESS_KEY_SUFFIX = "__access__"
 
 
 # ── Background threads ─────────────────────────────────────────────────────────
@@ -55,7 +64,7 @@ class _TokenExchangeThread(QThread):
 class _RefreshThread(QThread):
     """POSTs a refresh token to /api/v1/auth/refresh and emits the result."""
 
-    refresh_done = Signal(bool, dict, str)  # success, response_data, error_msg
+    refresh_done = Signal(bool, dict, str, bool)  # success, response_data, error_msg, is_permanent
 
     def __init__(
         self,
@@ -76,9 +85,12 @@ class _RefreshThread(QThread):
                     json={"refresh_token": self._refresh_token},
                 )
             resp.raise_for_status()
-            self.refresh_done.emit(True, resp.json(), "")
+            self.refresh_done.emit(True, resp.json(), "", False)
+        except httpx.HTTPStatusError as exc:
+            is_permanent = exc.response.status_code in (401, 403)
+            self.refresh_done.emit(False, {}, str(exc), is_permanent)
         except Exception as exc:
-            self.refresh_done.emit(False, {}, str(exc))
+            self.refresh_done.emit(False, {}, str(exc), False)
 
 
 # ── AuthManager ────────────────────────────────────────────────────────────────
@@ -159,23 +171,50 @@ class AuthManager(QObject):
             )
 
     def try_silent_login(self) -> bool:
-        """Attempt to restore a session from a stored refresh token.  Blocking."""
-        import keyring  # noqa: PLC0415
+        """Attempt to restore a session from stored tokens.  Blocking."""
+        import jwt as pyjwt  # noqa: PLC0415
+        import keyring       # noqa: PLC0415
 
         username = keyring.get_password(KEYRING_SERVICE, KEYRING_USER_KEY)
         if not username:
             return False
+
+        # Try stored access token first — skip the refresh round-trip if it's fresh
+        access_token = keyring.get_password(KEYRING_SERVICE, f"{username}{KEYRING_ACCESS_KEY_SUFFIX}")
+        if access_token:
+            try:
+                payload = pyjwt.decode(access_token, options={"verify_signature": False})
+                expiry = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+                if (expiry - datetime.now(timezone.utc)).total_seconds() > 60:
+                    validated = self._validate_access_token_sync(access_token)
+                    if validated is not TokenCheckResult.REJECTED:
+                        # VALID = server confirmed; UNAVAILABLE = transient error, trust the JWT
+                        self._username = username
+                        self._access_token = access_token
+                        self._token_expiry = expiry
+                        QMetaObject.invokeMethod(
+                            self, "_start_refresh_timer", Qt.ConnectionType.QueuedConnection
+                        )
+                        return True
+                    # False = server rejected — fall through to refresh (refresh token may still work)
+            except Exception:
+                pass  # JWT decode failed — fall through to refresh
+
+        # Fall back to refresh token
         token = keyring.get_password(KEYRING_SERVICE, username)
         if not token:
             return False
 
         self._username = username
-        if self._refresh_access_token_sync():
+        result = self._refresh_access_token_sync()
+        if result is True:
             return True
 
-        # Stored token is no longer valid — clear it
-        self._clear_keyring(username)
-        self._username = None
+        if result is False:
+            # Server explicitly rejected the token — it's invalid, clear it
+            self._clear_keyring(username)
+            self._username = None
+        # result is None = transient network/server error, keep token for next launch
         return False
 
     @property
@@ -279,8 +318,31 @@ class AuthManager(QObject):
 
     # ── Private — token refresh ────────────────────────────────────────────────
 
-    def _refresh_access_token_sync(self) -> bool:
-        """Blocking refresh — safe to call from any thread."""
+    def _validate_access_token_sync(self, access_token: str) -> TokenCheckResult:
+        """Call GET /api/v1/auth/me to confirm the token is accepted by the server. Blocking."""
+        import httpx  # noqa: PLC0415
+        try:
+            with httpx.Client(timeout=httpx.Timeout(30, connect=10), trust_env=False) as client:
+                resp = client.get(
+                    f"{self._bot_base_url.rstrip('/')}/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+            resp.raise_for_status()
+            return TokenCheckResult.VALID
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                return TokenCheckResult.REJECTED
+            return TokenCheckResult.UNAVAILABLE
+        except Exception:
+            return TokenCheckResult.UNAVAILABLE
+
+    def _refresh_access_token_sync(self) -> Optional[bool]:
+        """Blocking refresh — safe to call from any thread.
+
+        Returns True on success, False on permanent auth rejection (401/403),
+        or None on transient errors (network issues, 5xx). Callers must not
+        clear stored credentials unless the return value is explicitly False.
+        """
         import httpx    # noqa: PLC0415
         import keyring  # noqa: PLC0415
 
@@ -299,9 +361,15 @@ class AuthManager(QObject):
             resp.raise_for_status()
             self._store_tokens(resp.json())
             return True
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                log.warning("Token refresh rejected by server (%s)", exc.response.status_code)
+                return False  # permanent — token is invalid
+            log.warning("Token refresh server error (%s): %s", exc.response.status_code, exc)
+            return None  # transient — 5xx etc.
         except Exception as exc:
-            log.warning("Token refresh failed: %s", exc)
-            return False
+            log.warning("Token refresh failed (transient): %s", exc)
+            return None  # transient — network issue
 
     @Slot()
     def _proactive_refresh(self) -> None:
@@ -323,11 +391,17 @@ class AuthManager(QObject):
         self._pending_threads.append(thread)
         thread.start()
 
-    @Slot(bool, dict, str)
-    def _on_proactive_refresh_done(self, success: bool, data: dict, error_msg: str) -> None:
+    @Slot(bool, dict, str, bool)
+    def _on_proactive_refresh_done(self, success: bool, data: dict, error_msg: str, is_permanent: bool) -> None:
         if not success:
-            log.warning("Proactive token refresh failed: %s", error_msg)
-            self.session_expired.emit()
+            if is_permanent:
+                log.warning("Token permanently rejected during proactive refresh: %s", error_msg)
+                if self._username:
+                    self._clear_keyring(self._username)
+                self.session_expired.emit()
+            else:
+                log.warning("Proactive token refresh failed (transient): %s", error_msg)
+                # Don't emit session_expired — api_client's 401 retry handles the next request
         else:
             self._store_tokens(data)
 
@@ -356,9 +430,11 @@ class AuthManager(QObject):
         if "user" in data:  # present on initial exchange, not on refresh
             self._username = data["user"]["username"]
 
-        if self._username and "refresh_token" in data:
-            keyring.set_password(KEYRING_SERVICE, self._username, data["refresh_token"])
+        if self._username:
             keyring.set_password(KEYRING_SERVICE, KEYRING_USER_KEY, self._username)
+            keyring.set_password(KEYRING_SERVICE, f"{self._username}{KEYRING_ACCESS_KEY_SUFFIX}", data["access_token"])
+            if "refresh_token" in data:
+                keyring.set_password(KEYRING_SERVICE, self._username, data["refresh_token"])
 
         # Schedule timer on the main thread — safe even when called from a worker.
         QMetaObject.invokeMethod(
@@ -378,7 +454,7 @@ class AuthManager(QObject):
 
     def _clear_keyring(self, username: str) -> None:
         import keyring  # noqa: PLC0415
-        for key in (username, KEYRING_USER_KEY):
+        for key in (username, f"{username}{KEYRING_ACCESS_KEY_SUFFIX}", KEYRING_USER_KEY):
             try:
                 keyring.delete_password(KEYRING_SERVICE, key)
             except Exception:

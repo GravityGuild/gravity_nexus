@@ -76,6 +76,7 @@ def _fmt_time(s: int) -> str:
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
+# TODO: can remove?
 class OverlayPreviewPanel(QWidget):
     """Custom-painted widget that simulates a live EQ HUD overlay."""
 
@@ -108,24 +109,24 @@ class OverlayPreviewPanel(QWidget):
         if self._snapshot is None:
             return
 
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        # p = QPainter(self)
+        # p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        #
+        # rect = self.rect().adjusted(1, 1, -1, -1)
+        # self._draw_bg(p, rect)
 
-        rect = self.rect().adjusted(1, 1, -1, -1)
-        self._draw_bg(p, rect)
+        # y = rect.top() + _PAD
+        # y = self._draw_header(p, rect, y)
+        # y = self._draw_dps_section(p, rect, y)
+        # y = self._draw_divider(p, rect, y)
+        # y = self._draw_heal_section(p, rect, y)
+        # y = self._draw_divider(p, rect, y)
+        # y = self._draw_log_section(p, rect, y)
+        # y = self._draw_divider(p, rect, y)
+        # self._draw_timer_section(p, rect, y)
 
-        y = rect.top() + _PAD
-        y = self._draw_header(p, rect, y)
-        y = self._draw_dps_section(p, rect, y)
-        y = self._draw_divider(p, rect, y)
-        y = self._draw_heal_section(p, rect, y)
-        y = self._draw_divider(p, rect, y)
-        y = self._draw_log_section(p, rect, y)
-        y = self._draw_divider(p, rect, y)
-        self._draw_timer_section(p, rect, y)
-
-        p.end()
+        # p.end()
 
     def _draw_bg(self, p: QPainter, rect) -> None:  # noqa: ANN001
         path = QPainterPath()
