@@ -151,6 +151,13 @@ def main() -> None:
                 f"  ERROR: --skip-venv was given but {VENV_PYTHON} does not exist.\n"
                 "  Run without --skip-venv first."
             )
+        nuitka_check = subprocess.run(
+            [str(VENV_PYTHON), "-m", "nuitka", "--version"],
+            capture_output=True,
+        )
+        if nuitka_check.returncode != 0:
+            print("  nuitka not found in build_env — installing …")
+            _run([VENV_PYTHON, "-m", "pip", "install", "nuitka[onefile]"])
     else:
         _banner(3, "Create build venv")
         create_build_venv()

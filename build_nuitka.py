@@ -26,8 +26,11 @@ ICON_ICO = APP_DIR / "assets" / "icons" / "full_logo.ico"
 sys.path.insert(0, str(APP_DIR))
 from _version import __version__ as APP_VERSION  # noqa: E402
 
-# Nuitka expects a 4-part Windows version string (e.g. "1.0.0.0")
-_WIN_VERSION = APP_VERSION if APP_VERSION.count(".") == 3 else APP_VERSION + ".0"
+# Nuitka expects a 4-part numeric Windows version string (e.g. "1.0.0.0").
+# Strip any pre-release suffix (e.g. "-alpha.1") before padding.
+import re as _re
+_numeric = ".".join(_re.match(r'^(\d+)(?:\.(\d+))?(?:\.(\d+))?', APP_VERSION).groups("0"))
+_WIN_VERSION = _numeric if _numeric.count(".") == 3 else _numeric + ".0"
 
 
 def build() -> int:
