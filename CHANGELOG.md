@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 ## Unreleased
+
+
+## v0.3.0-alpha.1
 ### Added
 - Overlay windows now have individual accept/cancel buttons on them when in positioning mode
 - Overlay windows can be individually shown for positioning
