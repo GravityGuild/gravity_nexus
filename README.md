@@ -12,7 +12,7 @@ Gravity Nexus is a desktop companion app for Gravity guild members. It provides 
 
 ## Installation
 
-<h1><a href="https://github.com/GravityGuild/gravity_nexus/releases">Download Latest Release Here</a></h1>
+<h1><a href="https://github.com/GravityGuild/gravity_nexus/releases/latest">Download Latest Release Here</a></h1>
 
 ### Requirements
 
