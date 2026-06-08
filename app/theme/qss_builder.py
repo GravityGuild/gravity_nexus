@@ -289,6 +289,9 @@ QPushButton[variant="danger"] {{
 QPushButton[variant="danger"]:hover {{ background: rgba(255, 107, 107, 70); border-color: rgba(255, 107, 107, 200); color: {tp}; }}
 QPushButton[variant="ghost"] {{ background: transparent; border-color: transparent; color: {ts}; }}
 QPushButton[variant="ghost"]:hover {{ background: rgba(87, 199, 255, 18); border-color: rgba(87, 199, 255, 40); color: {ap}; }}
+QPushButton[variant="icon"] {{ padding: 0px; min-height: 0px; min-width: 0px; }}
+QPushButton[variant="icon"]:hover   {{ background: rgba(87, 199, 255, 35);  border-color: rgba(87, 199, 255, 120); }}
+QPushButton[variant="icon"]:pressed {{ background: rgba(87, 199, 255, 55);  border-color: {ap}; }}
 /* ═══ LINE EDIT ════════════════════════════════════════════════════════════ */
 QLineEdit {{
     background: rgba(11, 23, 48, 200);

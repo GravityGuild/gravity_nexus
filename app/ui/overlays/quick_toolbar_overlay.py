@@ -1,15 +1,8 @@
 """QuickToolbarOverlay — customizable always-on-top quick-action toolbar.
 
-Collapsed
----------
-Shrinks to a single  ◈  icon button (≈ 40 × 40 px) that can be clicked to
-expand again.  Position is locked by default; use the "Position Overlays"
-button in the Overlays settings page to reposition it.
-
-Expanded
---------
-Shows a thin control strip (collapse chevron + gear) plus a row or column of
-quick-action buttons whose visibility is configurable via the ⚙ dialog.
+A single toggle button (chevron) always sits at the left/top of the bar.
+Clicking it collapses the toolbar — action buttons hide and the window shrinks
+to just the toggle — or expands it again.  No separate collapsed badge.
 
 Orientation ("horizontal" | "vertical") and collapsed state are persisted in
 ``AppSettings.toolbar`` and can be changed live via the ⚙ config dialog.
@@ -17,7 +10,7 @@ Orientation ("horizontal" | "vertical") and collapsed state are persisted in
 Architecture
 ------------
 Subclasses ``BaseOverlayWindow`` and overrides:
-  * ``_build_ui``          — installs icon badge + expanded frame (no drag area).
+  * ``_build_ui``          — installs the toolbar frame (no drag area).
   * ``_build_corner_grips`` — no-op; position/size is controlled externally.
 """
 from __future__ import annotations
@@ -25,8 +18,8 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from PySide6.QtCore import Qt, QSize, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import Qt, QRectF, QSize, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -35,25 +28,21 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QSizePolicy,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from theme.colors import ACCENT_CYAN_RGB
-from ui.overlays.base_overlay_window import BaseOverlayWindow
+from theme.colors import ACCENT_CYAN_RGB, NAVY_BG_RGB
+from ui.overlays.base_overlay_window import BaseOverlayWindow, _OverlayFrame
 from ui.widgets import icon_pixmap, AppIcon
 from ui.widgets.themed_button import ThemedButton
 
 log = logging.getLogger(__name__)
 
 # ── Layout constants ───────────────────────────────────────────────────────────
-_BTN_H             = 32   # button height
-_BTN_W             = 90   # button width in horizontal mode
-_BAR_H             = _BTN_H + 12 + 40   # 44 px — consistent toolbar height (incl. 6 px shadow margins top+bottom)
-_COLLAPSED_ICON_SZ = _BTN_H - 2    # 30 px — icon inside the collapsed badge button
-_GAP               = 6    # spacing between buttons
+_GAP = 6  # spacing between buttons
 
 # ── Available quick-action registry ───────────────────────────────────────────
 # key → (display_label, tooltip)
@@ -62,6 +51,33 @@ _AVAILABLE_ACTIONS: dict[str, tuple[str, str]] = {
 }
 
 _DEFAULT_BUTTONS: list[str] = ["placeholder"]
+
+
+# ── Toolbar frame ──────────────────────────────────────────────────────────────
+
+class _ToolbarFrame(_OverlayFrame):
+    """Overlay frame with a uniform solid background — no header-bar tint."""
+
+    def paintEvent(self, event) -> None:  # noqa: ANN001
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        op = self._bg_opacity
+        cr, cg, cb = ACCENT_CYAN_RGB
+
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(self.rect()), 8, 8)
+        p.setClipPath(clip)
+
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(*NAVY_BG_RGB, int(255 * op)))
+        p.drawRect(self.rect())
+
+        p.setClipping(False)
+        p.setPen(QPen(QColor(cr, cg, cb, int(70 * op)), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+
+        p.end()
 
 
 # ── Config dialog ──────────────────────────────────────────────────────────────
@@ -149,12 +165,9 @@ class ToolbarConfigDialog(QDialog):
 class QuickToolbarOverlay(BaseOverlayWindow):
     """Frameless always-on-top quick-action toolbar.
 
-    Collapsed: single ◈ icon — click to expand.
-    Expanded:  thin control strip (▾ collapse / ⚙ gear) + button row or column.
-
-    Position is locked by default.  Move it via the "Position Overlays" button
-    in the Overlays settings page.
-
+    A toggle button collapses/expands the action buttons in place — no separate
+    badge or special collapsed styling.  Position is locked by default; move it
+    via the "Position Overlays" button in the Overlays settings page.
     """
 
     # ── Init ──────────────────────────────────────────────────────────────────
@@ -181,18 +194,20 @@ class QuickToolbarOverlay(BaseOverlayWindow):
                 "QuickToolbarOverlay: could not read toolbar settings — using defaults"
             )
 
-        # Icons for the toggle button (small, in-toolbar) and collapsed button (large).
-        # Must be set before super().__init__ which invokes _build_ui → _populate_button_body.
-        self._horizontal_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_RIGHT_BOX_OUTLINE, size=ThemedButton.ICON_SIZE))
-        self._horizontal_close_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_LEFT_BOX_OUTLINE,  size=ThemedButton.ICON_SIZE))
-        self._vertical_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_DOWN_BOX_OUTLINE,  size=ThemedButton.ICON_SIZE))
-        self._vertical_close_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_UP_BOX_OUTLINE,    size=ThemedButton.ICON_SIZE))
+        # Probe the theme's natural button height once so the toggle button and
+        # its icons are sized to match action buttons at the current font scale.
+        _probe = ThemedButton()
+        self._btn_h: int = _probe.sizeHint().height()
+        del _probe
 
-        # Larger variants rendered at _COLLAPSED_ICON_SZ for the collapsed badge button.
-        self._collapsed_h_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_RIGHT_BOX_OUTLINE, size=_COLLAPSED_ICON_SZ))
-        self._collapsed_v_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_DOWN_BOX_OUTLINE,  size=_COLLAPSED_ICON_SZ))
+        # Icons for the toggle button — must be set before super().__init__ which calls _build_ui.
+        self._horizontal_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_RIGHT_BOX_OUTLINE, size=self._btn_h))
+        self._horizontal_close_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_LEFT_BOX_OUTLINE, size=self._btn_h))
+        self._vertical_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_DOWN_BOX_OUTLINE, size=self._btn_h))
+        self._vertical_close_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_UP_BOX_OUTLINE, size=self._btn_h))
 
-        self._toggle_btn: Optional[QToolButton] = None
+        self._toggle_btn: Optional[ThemedButton] = None
+        self._action_btns: list[QWidget] = []
 
         super().__init__("Quick Toolbar", parent)
         self._apply_collapsed_state()
@@ -200,32 +215,23 @@ class QuickToolbarOverlay(BaseOverlayWindow):
     # ── Override base class hooks ─────────────────────────────────────────────
 
     def _build_ui(self) -> None:
-        """Install collapsed icon + expanded frame (no drag, no title)."""
+        """Install the toolbar frame — single toggle button, no separate collapsed badge."""
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
 
-        # ── Collapsed badge ─────────────────────────────────────────────────
-        self._icon_btn = QToolButton()
-        self._icon_btn.setToolTip("Quick Toolbar — click to expand")
-        self._icon_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._icon_btn.clicked.connect(self.toggle_collapsed)
-        outer.addWidget(self._icon_btn)
-
-        # ── Expanded frame ──────────────────────────────────────────────────
-        self._frame = QWidget()
+        self._frame = _ToolbarFrame()
         self._frame.setObjectName("BaseOverlay")
         frame_layout = QVBoxLayout(self._frame)
-        frame_layout.setContentsMargins(0, 0, 0, 0)
+        frame_layout.setContentsMargins(0, 6, 0, 6)
         frame_layout.setSpacing(0)
 
-        # Content wrapper (base class expects content_layout to exist)
         self._content_widget = QWidget()
         self.content_layout = QVBoxLayout(self._content_widget)
         self.content_layout.setContentsMargins(0, 0, 0, 0)
         self.content_layout.setSpacing(0)
 
-        # Button body — rebuilt on orientation change
         self._button_body = QWidget()
         self._populate_button_body()
         self.content_layout.addWidget(self._button_body)
@@ -240,24 +246,23 @@ class QuickToolbarOverlay(BaseOverlayWindow):
 
     def _populate_button_body(self) -> None:
         """Populate *self._button_body* with buttons for the current orientation."""
+        self._action_btns = []
         if self._orientation == "horizontal":
             body_layout = QHBoxLayout(self._button_body)
         else:
             body_layout = QVBoxLayout(self._button_body)
 
-        body_layout.setContentsMargins(6, 6, 6, 6)
+        body_layout.setContentsMargins(6, 0, 6, 0)
         body_layout.setSpacing(_GAP)
         body_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
-        # ── Toggle (collapse/expand) button — always first ─────────────────
-        self._toggle_btn = ThemedButton()
-        self._toggle_btn.setFixedSize(_BAR_H, _BAR_H)
-        self._toggle_btn.setIconSize(QSize(_BAR_H, _BAR_H))
+        self._toggle_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
+        self._toggle_btn.setFixedSize(self._btn_h, self._btn_h)
+        self._toggle_btn.setIconSize(QSize(self._btn_h, self._btn_h))
         self._toggle_btn.clicked.connect(self.toggle_collapsed)
         self._update_toggle_icon()
         body_layout.addWidget(self._toggle_btn)
 
-        # ── Action buttons ─────────────────────────────────────────────────
         for key in self._button_keys:
             info = _AVAILABLE_ACTIONS.get(key)
             if info is None:
@@ -265,14 +270,14 @@ class QuickToolbarOverlay(BaseOverlayWindow):
             label, tooltip = info
             btn = ThemedButton(label)
             btn.setToolTip(tooltip)
-            if self._orientation == "horizontal":
-                btn.setFixedHeight(_BAR_H)
-            else:
-                btn.setFixedHeight(_BTN_H)
+            if self._orientation != "horizontal":
                 btn.setSizePolicy(
                     QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
                 )
             body_layout.addWidget(btn)
+            self._action_btns.append(btn)
+            if self._collapsed:
+                btn.hide()
 
         if self._orientation == "horizontal":
             body_layout.addStretch()
@@ -296,15 +301,6 @@ class QuickToolbarOverlay(BaseOverlayWindow):
             return
         self._orientation = orientation
         self._rebuild_button_body()
-        if not self._collapsed:
-            self.setMinimumSize(0, 0)
-            self.setMaximumSize(16_777_215, 16_777_215)
-
-            self.setFixedHeight(_BAR_H)
-            if orientation == "horizontal":
-                self.setFixedHeight(_BAR_H)
-
-            self.adjustSize()
         self._save_settings()
         log.debug("QuickToolbarOverlay: orientation → %s", orientation)
 
@@ -318,64 +314,14 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         """Replace the set of visible buttons and rebuild the body."""
         self._button_keys = list(keys)
         self._rebuild_button_body()
-        if not self._collapsed:
-            self.adjustSize()
         self._save_settings()
 
     # ── Collapsed state ───────────────────────────────────────────────────────
 
-    @staticmethod
-    def _accent_btn_style(radius: int = 8) -> str:
-        """Return a QSS snippet that gives a button the cyan accent look.
-
-        The explicit background also prevents WA_TranslucentBackground
-        click-through on Windows.
-        """
-        r, g, b = ACCENT_CYAN_RGB
-        return f"""
-            QToolButton {{
-                background-color: rgba({r}, {g}, {b}, 35);
-                border: 1px solid rgba({r}, {g}, {b}, 110);
-                border-radius: {radius}px;
-            }}
-            QToolButton:hover {{
-                background-color: rgba({r}, {g}, {b}, 60);
-                border-color: rgba({r}, {g}, {b}, 180);
-            }}
-            QToolButton:pressed {{
-                background-color: rgba({r}, {g}, {b}, 85);
-            }}
-        """
-
     def _apply_collapsed_state(self) -> None:
-        """Sync widget visibility and window size with *self._collapsed*."""
-        if self._collapsed:
-            icon = self._collapsed_h_icon if self._orientation == "horizontal" else self._collapsed_v_icon
-            self._icon_btn.setIcon(icon)
-            self._icon_btn.setIconSize(QSize(_COLLAPSED_ICON_SZ, _COLLAPSED_ICON_SZ))
-            self._icon_btn.setStyleSheet(self._accent_btn_style(radius=8))
-            self._frame.hide()
-            self._icon_btn.show()
-            # Zero outer margins so the button occupies the full window area.
-            self.layout().setContentsMargins(0, 0, 0, 0)
-            self._icon_btn.setFixedSize(_BAR_H, _BAR_H)
-            self.setFixedSize(_BAR_H, _BAR_H)
-        else:
-            self._icon_btn.setStyleSheet("")
-            self._icon_btn.setFixedSize(0, 0)
-            self._icon_btn.hide()
-            self._frame.show()
-            # Restore shadow margins.
-            self.layout().setContentsMargins(6, 6, 6, 6)
-            self.setMinimumSize(0, 0)
-            self.setMaximumSize(16_777_215, 16_777_215)
-            # Lock height to _BAR_H only in horizontal mode; vertical mode grows with buttons.
-            if self._orientation == "horizontal":
-                self.adjustSize()
-                self.setFixedHeight(_BAR_H)
-            else:
-                self.adjustSize()
-
+        """Show/hide action buttons — the SetFixedSize layout constraint handles the resize."""
+        for btn in self._action_btns:
+            btn.setVisible(not self._collapsed)
         self._update_toggle_icon()
 
     def _update_toggle_icon(self) -> None:
@@ -414,12 +360,6 @@ class QuickToolbarOverlay(BaseOverlayWindow):
             return
         self._orientation = orientation
         self._rebuild_button_body()
-        if not self._collapsed:
-            self.setMinimumSize(0, 0)
-            self.setMaximumSize(16_777_215, 16_777_215)
-            self.adjustSize()
-            if orientation == "horizontal":
-                self.setFixedHeight(_BAR_H)
 
     # ── Settings ──────────────────────────────────────────────────────────────
 
@@ -439,7 +379,9 @@ class QuickToolbarOverlay(BaseOverlayWindow):
 
     # ── Events ────────────────────────────────────────────────────────────────
 
+    def paintEvent(self, event) -> None:  # noqa: ANN001
+        pass  # no drop-shadow; toolbar sits flush against its frame
+
     def closeEvent(self, event) -> None:  # noqa: ANN001
         self._save_settings()
         super().closeEvent(event)
-
