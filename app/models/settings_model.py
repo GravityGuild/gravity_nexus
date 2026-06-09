@@ -82,6 +82,7 @@ class ToolbarSettings:
 
     enabled: bool = True
     collapsed: bool = False
+    locked: bool = True
     orientation: str = "horizontal"      # "horizontal" | "vertical"
     button_keys: list[str] = field(default_factory=lambda: ["placeholder"])
 

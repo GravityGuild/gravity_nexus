@@ -4,8 +4,13 @@ A single toggle button (chevron) always sits at the left/top of the bar.
 Clicking it collapses the toolbar — action buttons hide and the window shrinks
 to just the toggle — or expands it again.  No separate collapsed badge.
 
-Orientation ("horizontal" | "vertical") and collapsed state are persisted in
-``AppSettings.toolbar`` and can be changed live via the ⚙ config dialog.
+A lock button at the right/bottom of the expanded bar toggles position
+locking.  When unlocked a DOTS_GRID drag handle appears left of the toggle so
+the toolbar can be dragged to a new location.
+
+Orientation ("horizontal" | "vertical") and collapsed/locked state are
+persisted in ``AppSettings.toolbar`` and can be changed live via the ⚙ config
+dialog.
 
 Architecture
 ------------
@@ -16,10 +21,11 @@ Subclasses ``BaseOverlayWindow`` and overrides:
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Optional
 
 from PySide6.QtCore import Qt, QRectF, QSize, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QIcon, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -46,11 +52,27 @@ _GAP = 6  # spacing between buttons
 
 # ── Available quick-action registry ───────────────────────────────────────────
 # key → (display_label, tooltip)
-_AVAILABLE_ACTIONS: dict[str, tuple[str, str]] = {
-    "placeholder": ("Placeholder", "Placeholder quick-action button"),
-}
+_AVAILABLE_ACTIONS: dict[str, tuple[str, str]] = {}
+# key → callable invoked when the toolbar button is clicked
+_action_handlers: dict[str, Callable[[], None]] = {}
 
-_DEFAULT_BUTTONS: list[str] = ["placeholder"]
+_DEFAULT_BUTTONS: list[str] = []
+
+
+def register_toolbar_action(
+    key: str,
+    label: str,
+    tooltip: str,
+    handler: Callable[[], None],
+) -> None:
+    """Register a quick-action that coordinators can expose on the toolbar.
+
+    Coordinators call this in ``wire_up()``; the toolbar reads ``_AVAILABLE_ACTIONS``
+    to populate the config-dialog checkboxes.  Handlers are looked up at click-time
+    so registration order vs. toolbar creation order does not matter.
+    """
+    _AVAILABLE_ACTIONS[key] = (label, tooltip)
+    _action_handlers[key] = handler
 
 
 # ── Toolbar frame ──────────────────────────────────────────────────────────────
@@ -78,6 +100,42 @@ class _ToolbarFrame(_OverlayFrame):
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
 
         p.end()
+
+
+# ── Drag handle ────────────────────────────────────────────────────────────────
+
+class _DragHandle(QWidget):
+    """Slim DOTS_GRID strip that drags the parent overlay when unlocked."""
+
+    _W = 14  # narrow width so it takes minimal horizontal space
+
+    def __init__(self, overlay: "QuickToolbarOverlay", height: int = 28) -> None:
+        super().__init__(overlay)
+        self._overlay = overlay
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+        self.setFixedSize(self._W, height)
+        self.setToolTip("Drag to reposition toolbar")
+
+        lbl = QLabel(self)
+        lbl.setFixedSize(self._W, height)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lbl.setPixmap(icon_pixmap(AppIcon.DOTS_GRID, size=self._W))
+        lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._overlay.start_drag(event.globalPosition().toPoint())
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self._overlay.do_drag(event.globalPosition().toPoint())
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._overlay.stop_drag()
+        super().mouseReleaseEvent(event)
 
 
 # ── Config dialog ──────────────────────────────────────────────────────────────
@@ -166,8 +224,9 @@ class QuickToolbarOverlay(BaseOverlayWindow):
     """Frameless always-on-top quick-action toolbar.
 
     A toggle button collapses/expands the action buttons in place — no separate
-    badge or special collapsed styling.  Position is locked by default; move it
-    via the "Position Overlays" button in the Overlays settings page.
+    badge or special collapsed styling.  A lock button at the far end of the
+    expanded bar toggles whether the toolbar can be repositioned; when unlocked
+    a DOTS_GRID drag handle appears to the left of the toggle button.
     """
 
     # ── Init ──────────────────────────────────────────────────────────────────
@@ -177,6 +236,7 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         # invokes self._build_ui(), which reads these attributes.
         self._orientation: str = "horizontal"
         self._collapsed: bool = False
+        self._locked: bool = True
         self._button_keys: list[str] = list(_DEFAULT_BUTTONS)
 
         try:
@@ -186,6 +246,7 @@ class QuickToolbarOverlay(BaseOverlayWindow):
             ts = registry.get(ISettingsService).settings.toolbar
             self._orientation = ts.orientation
             self._collapsed = ts.collapsed
+            self._locked = ts.locked
             self._button_keys = (
                 list(ts.button_keys) if ts.button_keys else list(_DEFAULT_BUTTONS)
             )
@@ -206,7 +267,18 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         self._vertical_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_DOWN_BOX_OUTLINE, size=self._btn_h))
         self._vertical_close_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_UP_BOX_OUTLINE, size=self._btn_h))
 
+        # Icons for the lock button
+        self._lock_icon = QIcon(icon_pixmap(AppIcon.LOCK, size=self._btn_h))
+        self._lock_open_icon = QIcon(icon_pixmap(AppIcon.LOCK_OPEN, size=self._btn_h))
+
+        # Icon for the config button
+        self._cog_icon = QIcon(icon_pixmap(AppIcon.COG, size=self._btn_h))
+
         self._toggle_btn: Optional[ThemedButton] = None
+        self._lock_btn: Optional[ThemedButton] = None
+        self._config_btn: Optional[ThemedButton] = None
+        self._lock_config_stack: Optional[QWidget] = None
+        self._drag_handle: Optional[_DragHandle] = None
         self._action_btns: list[QWidget] = []
 
         super().__init__("Quick Toolbar", parent)
@@ -256,6 +328,7 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         body_layout.setSpacing(_GAP)
         body_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
+        # Collapse/expand toggle
         self._toggle_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
         self._toggle_btn.setFixedSize(self._btn_h, self._btn_h)
         self._toggle_btn.setIconSize(QSize(self._btn_h, self._btn_h))
@@ -274,6 +347,8 @@ class QuickToolbarOverlay(BaseOverlayWindow):
                 btn.setSizePolicy(
                     QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
                 )
+            # Look up the handler at click-time so registration order doesn't matter.
+            btn.clicked.connect(self._make_action_click(key))
             body_layout.addWidget(btn)
             self._action_btns.append(btn)
             if self._collapsed:
@@ -281,6 +356,39 @@ class QuickToolbarOverlay(BaseOverlayWindow):
 
         if self._orientation == "horizontal":
             body_layout.addStretch()
+
+        # Lock + Config vertically stacked at the far end, sized to fit bar height
+        _small_h = max(12, (self._btn_h - 2) // 2)
+
+        stack = QWidget()
+        stack_layout = QVBoxLayout(stack)
+        stack_layout.setContentsMargins(0, 0, 0, 0)
+        stack_layout.setSpacing(2)
+        stack_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+
+        self._lock_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
+        self._lock_btn.setFixedSize(_small_h, _small_h)
+        self._lock_btn.setIconSize(QSize(_small_h, _small_h))
+        self._lock_btn.clicked.connect(self.toggle_locked)
+        self._update_lock_icon()
+        stack_layout.addWidget(self._lock_btn)
+
+        self._config_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
+        self._config_btn.setFixedSize(_small_h, _small_h)
+        self._config_btn.setIconSize(QSize(_small_h, _small_h))
+        self._config_btn.setIcon(self._cog_icon)
+        self._config_btn.setToolTip("Configure toolbar")
+        self._config_btn.clicked.connect(self._open_config_dialog)
+        stack_layout.addWidget(self._config_btn)
+
+        self._lock_config_stack = stack
+        self._lock_config_stack.setVisible(not self._collapsed)
+        body_layout.addWidget(self._lock_config_stack)
+
+        # Drag handle — right of lock/config stack, only visible when unlocked and expanded
+        self._drag_handle = _DragHandle(self, height=self._btn_h)
+        self._drag_handle.setVisible(not self._locked and not self._collapsed)
+        body_layout.addWidget(self._drag_handle)
 
     def _rebuild_button_body(self) -> None:
         """Destroy and recreate the button body for the current orientation."""
@@ -310,19 +418,52 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         self._apply_collapsed_state()
         self._save_settings()
 
+    def toggle_locked(self) -> None:
+        """Toggle position lock — shows/hides the drag handle."""
+        self._locked = not self._locked
+        self._apply_locked_state()
+        self._save_settings()
+
     def update_button_keys(self, keys: list[str]) -> None:
         """Replace the set of visible buttons and rebuild the body."""
         self._button_keys = list(keys)
         self._rebuild_button_body()
         self._save_settings()
 
-    # ── Collapsed state ───────────────────────────────────────────────────────
+    # ── Action dispatch ───────────────────────────────────────────────────────
+
+    @staticmethod
+    def _make_action_click(key: str) -> Callable[[], None]:
+        """Return a click handler that resolves the registered handler at call-time."""
+        def _dispatch() -> None:
+            handler = _action_handlers.get(key)
+            if handler is not None:
+                handler()
+            else:
+                log.debug("QuickToolbarOverlay: no handler registered for action %r", key)
+        return _dispatch
+
+    # ── Collapsed / locked state ──────────────────────────────────────────────
 
     def _apply_collapsed_state(self) -> None:
-        """Show/hide action buttons — the SetFixedSize layout constraint handles the resize."""
+        """Show/hide action buttons and the lock/config stack — SetFixedSize handles the resize."""
         for btn in self._action_btns:
             btn.setVisible(not self._collapsed)
+        if self._lock_config_stack is not None:
+            self._lock_config_stack.setVisible(not self._collapsed)
+        if self._drag_handle is not None:
+            self._drag_handle.setVisible(not self._locked)
         self._update_toggle_icon()
+
+    def _apply_locked_state(self) -> None:
+        """Show/hide the drag handle on the trailing edge of the toolbar."""
+        if self._drag_handle is None:
+            self._update_lock_icon()
+            return
+        # Handle is on the trailing edge — showing/hiding it expands/shrinks the
+        # window away from the lock button, so no position compensation is needed.
+        self._drag_handle.setVisible(not self._locked and not self._collapsed)
+        self._update_lock_icon()
 
     def _update_toggle_icon(self) -> None:
         """Update the toggle button icon to reflect the current orientation and state."""
@@ -334,6 +475,14 @@ class QuickToolbarOverlay(BaseOverlayWindow):
             icon = self._vertical_open_icon if self._collapsed else self._vertical_close_icon
         self._toggle_btn.setIcon(icon)
         self._toggle_btn.setToolTip("Expand toolbar" if self._collapsed else "Collapse toolbar")
+
+    def _update_lock_icon(self) -> None:
+        """Update the lock button icon to reflect the current locked state."""
+        if self._lock_btn is None:
+            return
+        icon = self._lock_icon if self._locked else self._lock_open_icon
+        self._lock_btn.setIcon(icon)
+        self._lock_btn.setToolTip("Unlock toolbar position" if self._locked else "Lock toolbar position")
 
     # ── Config dialog ─────────────────────────────────────────────────────────
 
@@ -372,6 +521,7 @@ class QuickToolbarOverlay(BaseOverlayWindow):
             ts = svc.settings.toolbar
             ts.orientation = self._orientation
             ts.collapsed = self._collapsed
+            ts.locked = self._locked
             ts.button_keys = list(self._button_keys)
             svc.save()
         except Exception:
