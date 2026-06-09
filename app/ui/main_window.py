@@ -57,6 +57,7 @@ from ui.pages import (
     PageConfig,
     ParsingPage,
     RaidToolsPage,
+    ToolbarPage,
 )
 from ui.widgets.icon_label import AppIcon
 from ui.widgets.update_banner import UpdateBanner
@@ -143,6 +144,7 @@ class MainWindow(QWidget):
         self._general_page = GeneralPage()
         self._raid_tools_page = RaidToolsPage()
         self._overlays_page = OverlaysPage(self._mock_provider)
+        self._toolbar_page = ToolbarPage()
         self._parsing_page = ParsingPage()
         self._advanced_page = AdvancedPage()
 
@@ -150,6 +152,7 @@ class MainWindow(QWidget):
             PageConfig("General", AppIcon.HOME, lambda: self._general_page),
             PageConfig("Raid Tools", AppIcon.WRENCH, lambda: self._raid_tools_page),
             PageConfig("Overlays", AppIcon.MONITOR_DASHBOARD, lambda: self._overlays_page),
+            PageConfig("Quick Toolbar", AppIcon.COG_OUTLINE, lambda: self._toolbar_page, feature_flag="quick_toolbar"),
             PageConfig("Parsing", AppIcon.APPLICATION_BRACKETS, lambda: self._parsing_page, dev_only=True),
             PageConfig("Notifications", AppIcon.BELL, NotificationsPage, feature_flag="notifications_page"),
             PageConfig("Appearance", AppIcon.PALETTE, AppearancePage),
@@ -159,6 +162,10 @@ class MainWindow(QWidget):
             PageConfig("Feature Flags", AppIcon.CODE_BRACES, FeatureFlagsPage, dev_only=True),
             PageConfig("About", AppIcon.INFORMATION, AboutPage),
         ]
+
+        self._toolbar_page_index = next(
+            i for i, cfg in enumerate(configs) if cfg.label == "Quick Toolbar"
+        )
 
         for cfg in configs:
             self._stack.addWidget(cfg.factory())
@@ -187,8 +194,9 @@ class MainWindow(QWidget):
             WhoTellCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
             ItemSearchCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
             DkpLookupCoordinator(self._parser_svc, self._bot_svc, self._svc, self),
-            ToolbarCoordinator(self._svc, self._positioning_manager, self),
         ]
+        self._toolbar_coord = ToolbarCoordinator(self._svc, self._positioning_manager, self)
+        self._coordinators.append(self._toolbar_coord)
 
     # ── Signals ────────────────────────────────────────────────────────────────
 
@@ -209,6 +217,13 @@ class MainWindow(QWidget):
         self._overlays_page.opacity_changed.connect(self._on_overlay_opacity_changed)
         self._positioning_manager.set_all_closed_callback(self._overlays_page.reset_positioning_button)
         self._positioning_manager.set_single_dismissed_callback(self._overlays_page.on_single_overlay_dismissed)
+
+        self._toolbar_page.toggle_toolbar_requested.connect(self._toolbar_coord.toggle)
+        self._toolbar_page.orientation_changed.connect(self._toolbar_coord.apply_orientation)
+        self._toolbar_page.buttons_changed.connect(self._toolbar_coord.apply_button_keys)
+        self._toolbar_coord.visibility_changed.connect(self._toolbar_page.set_toolbar_visible)
+        self._toolbar_page.set_toolbar_visible(self._toolbar_coord.is_visible)
+        self._toolbar_page.refresh_available_actions()
 
     # ── Overlay opacity ────────────────────────────────────────────────────────
 

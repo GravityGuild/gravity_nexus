@@ -14,9 +14,9 @@ dialog.
 
 Architecture
 ------------
-Subclasses ``BaseOverlayWindow`` and overrides:
-  * ``_build_ui``          — installs the toolbar frame (no drag area).
-  * ``_build_corner_grips`` — no-op; position/size is controlled externally.
+Standalone ``QWidget`` subclass — sets its own window flags (frameless,
+always-on-top, tool) and manages drag/opacity/scale directly without
+inheriting ``BaseOverlayWindow``.
 """
 from __future__ import annotations
 
@@ -24,14 +24,9 @@ import logging
 from collections.abc import Callable
 from typing import Optional
 
-from PySide6.QtCore import Qt, QRectF, QSize, Signal
+from PySide6.QtCore import Qt, QPoint, QRectF, QSize, Signal
 from PySide6.QtGui import QColor, QIcon, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -41,7 +36,6 @@ from PySide6.QtWidgets import (
 )
 
 from theme.colors import ACCENT_CYAN_RGB, NAVY_BG_RGB
-from ui.overlays.base_overlay_window import BaseOverlayWindow, _OverlayFrame
 from ui.widgets import icon_pixmap, AppIcon
 from ui.widgets.themed_button import ThemedButton
 
@@ -77,8 +71,16 @@ def register_toolbar_action(
 
 # ── Toolbar frame ──────────────────────────────────────────────────────────────
 
-class _ToolbarFrame(_OverlayFrame):
+class _ToolbarFrame(QWidget):
     """Overlay frame with a uniform solid background — no header-bar tint."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self._bg_opacity: float = 1.0
+
+    def set_bg_opacity(self, opacity: float) -> None:
+        self._bg_opacity = opacity
+        self.update()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
         p = QPainter(self)
@@ -138,89 +140,9 @@ class _DragHandle(QWidget):
         super().mouseReleaseEvent(event)
 
 
-# ── Config dialog ──────────────────────────────────────────────────────────────
-
-class ToolbarConfigDialog(QDialog):
-    """Small dialog for configuring orientation and visible buttons.
-
-    Signals
-    -------
-    orientation_changed(str):
-        Emitted immediately on every combo change for live toolbar reflow.
-    """
-
-    orientation_changed = Signal(str)
-
-    def __init__(
-        self,
-        current_orientation: str,
-        enabled_keys: list[str],
-        parent: Optional[QWidget] = None,
-    ) -> None:
-        super().__init__(parent, Qt.WindowType.Dialog)
-        self.setWindowTitle("Configure Quick Toolbar")
-        self.setWindowFlags(
-            Qt.WindowType.Dialog | Qt.WindowType.WindowStaysOnTopHint
-        )
-        self._original_orientation = current_orientation
-        self._current_orientation = current_orientation
-        self._checkboxes: dict[str, QCheckBox] = {}
-        self._build_ui(current_orientation, enabled_keys)
-
-    def _build_ui(self, orientation: str, enabled_keys: list[str]) -> None:
-        root = QVBoxLayout(self)
-        root.setSpacing(12)
-        root.setContentsMargins(16, 16, 16, 16)
-
-        form = QFormLayout()
-        form.setHorizontalSpacing(12)
-        self._orientation_combo = QComboBox()
-        self._orientation_combo.addItem("Horizontal", "horizontal")
-        self._orientation_combo.addItem("Vertical", "vertical")
-        self._orientation_combo.setCurrentIndex(0 if orientation == "horizontal" else 1)
-        self._orientation_combo.currentIndexChanged.connect(self._on_orientation_changed)
-        form.addRow("Orientation:", self._orientation_combo)
-        root.addLayout(form)
-
-        root.addWidget(QLabel("Available Buttons:"))
-        for key, (label, tooltip) in _AVAILABLE_ACTIONS.items():
-            cb = QCheckBox(label)
-            cb.setToolTip(tooltip)
-            cb.setChecked(key in enabled_keys)
-            self._checkboxes[key] = cb
-            root.addWidget(cb)
-
-        btns = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        btns.accepted.connect(self.accept)
-        btns.rejected.connect(self._on_cancel)
-        root.addWidget(btns)
-
-        self.setMinimumWidth(270)
-
-    def _on_orientation_changed(self, _idx: int) -> None:
-        self._current_orientation = self._orientation_combo.currentData()
-        self.orientation_changed.emit(self._current_orientation)
-
-    def _on_cancel(self) -> None:
-        """Revert any live orientation preview before rejecting."""
-        if self._current_orientation != self._original_orientation:
-            self.orientation_changed.emit(self._original_orientation)
-        self.reject()
-
-    @property
-    def selected_orientation(self) -> str:
-        return self._orientation_combo.currentData()
-
-    @property
-    def enabled_button_keys(self) -> list[str]:
-        return [k for k, cb in self._checkboxes.items() if cb.isChecked()]
-
-
 # ── Main overlay ───────────────────────────────────────────────────────────────
 
-class QuickToolbarOverlay(BaseOverlayWindow):
+class QuickToolbarOverlay(QWidget):
     """Frameless always-on-top quick-action toolbar.
 
     A toggle button collapses/expands the action buttons in place — no separate
@@ -228,6 +150,8 @@ class QuickToolbarOverlay(BaseOverlayWindow):
     expanded bar toggles whether the toolbar can be repositioned; when unlocked
     a DOTS_GRID drag handle appears to the left of the toggle button.
     """
+
+    position_changed = Signal()
 
     # ── Init ──────────────────────────────────────────────────────────────────
 
@@ -261,7 +185,7 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         self._btn_h: int = _probe.sizeHint().height()
         del _probe
 
-        # Icons for the toggle button — must be set before super().__init__ which calls _build_ui.
+        # Icons for the toggle button — must be set before _build_ui() which reads these.
         self._horizontal_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_RIGHT_BOX_OUTLINE, size=self._btn_h))
         self._horizontal_close_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_LEFT_BOX_OUTLINE, size=self._btn_h))
         self._vertical_open_icon = QIcon(icon_pixmap(AppIcon.CHEVRON_DOWN_BOX_OUTLINE, size=self._btn_h))
@@ -271,17 +195,32 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         self._lock_icon = QIcon(icon_pixmap(AppIcon.LOCK, size=self._btn_h))
         self._lock_open_icon = QIcon(icon_pixmap(AppIcon.LOCK_OPEN, size=self._btn_h))
 
-        # Icon for the config button
-        self._cog_icon = QIcon(icon_pixmap(AppIcon.COG, size=self._btn_h))
+        # Icon for the minimize button
+        self._minimize_icon = QIcon(icon_pixmap(AppIcon.WINDOW_MINIMIZE, size=self._btn_h))
 
         self._toggle_btn: Optional[ThemedButton] = None
         self._lock_btn: Optional[ThemedButton] = None
-        self._config_btn: Optional[ThemedButton] = None
+        self._minimize_btn: Optional[ThemedButton] = None
         self._lock_config_stack: Optional[QWidget] = None
         self._drag_handle: Optional[_DragHandle] = None
         self._action_btns: list[QWidget] = []
 
-        super().__init__("Quick Toolbar", parent)
+        # Drag / scale state
+        self._drag_pos: Optional[QPoint] = None
+        self._base_size: Optional[tuple[int, int]] = None
+        self._overlay_scale: float = 1.0
+        self._restoring_from_minimized: bool = False
+
+        super().__init__(
+            parent,
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint,
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setWindowTitle("Gravity Nexus - Toolbar")
+
+        self._build_ui()
         self._apply_collapsed_state()
 
     # ── Override base class hooks ─────────────────────────────────────────────
@@ -310,9 +249,6 @@ class QuickToolbarOverlay(BaseOverlayWindow):
 
         frame_layout.addWidget(self._content_widget)
         outer.addWidget(self._frame)
-
-    def _build_corner_grips(self) -> None:
-        """No-op — position and size are locked; no resize grips needed."""
 
     # ── Button body ───────────────────────────────────────────────────────────
 
@@ -357,7 +293,7 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         if self._orientation == "horizontal":
             body_layout.addStretch()
 
-        # Lock + Config vertically stacked at the far end, sized to fit bar height
+        # Minimize + Lock vertically stacked at the far end, sized to fit bar height
         _small_h = max(12, (self._btn_h - 2) // 2)
 
         stack = QWidget()
@@ -366,6 +302,14 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         stack_layout.setSpacing(2)
         stack_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
+        self._minimize_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
+        self._minimize_btn.setFixedSize(_small_h, _small_h)
+        self._minimize_btn.setIconSize(QSize(_small_h, _small_h))
+        self._minimize_btn.setIcon(self._minimize_icon)
+        self._minimize_btn.setToolTip("Minimise to taskbar")
+        self._minimize_btn.clicked.connect(self.showMinimized)
+        stack_layout.addWidget(self._minimize_btn)
+
         self._lock_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
         self._lock_btn.setFixedSize(_small_h, _small_h)
         self._lock_btn.setIconSize(QSize(_small_h, _small_h))
@@ -373,19 +317,11 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         self._update_lock_icon()
         stack_layout.addWidget(self._lock_btn)
 
-        self._config_btn = ThemedButton(variant=ThemedButton.VARIANT_ICON)
-        self._config_btn.setFixedSize(_small_h, _small_h)
-        self._config_btn.setIconSize(QSize(_small_h, _small_h))
-        self._config_btn.setIcon(self._cog_icon)
-        self._config_btn.setToolTip("Configure toolbar")
-        self._config_btn.clicked.connect(self._open_config_dialog)
-        stack_layout.addWidget(self._config_btn)
-
         self._lock_config_stack = stack
         self._lock_config_stack.setVisible(not self._collapsed)
         body_layout.addWidget(self._lock_config_stack)
 
-        # Drag handle — right of lock/config stack, only visible when unlocked and expanded
+        # Drag handle — right of stack, only visible when unlocked and expanded
         self._drag_handle = _DragHandle(self, height=self._btn_h)
         self._drag_handle.setVisible(not self._locked and not self._collapsed)
         body_layout.addWidget(self._drag_handle)
@@ -446,13 +382,13 @@ class QuickToolbarOverlay(BaseOverlayWindow):
     # ── Collapsed / locked state ──────────────────────────────────────────────
 
     def _apply_collapsed_state(self) -> None:
-        """Show/hide action buttons and the lock/config stack — SetFixedSize handles the resize."""
+        """Show/hide action buttons and the lock/minimize stack — SetFixedSize handles the resize."""
         for btn in self._action_btns:
             btn.setVisible(not self._collapsed)
         if self._lock_config_stack is not None:
             self._lock_config_stack.setVisible(not self._collapsed)
         if self._drag_handle is not None:
-            self._drag_handle.setVisible(not self._locked)
+            self._drag_handle.setVisible(not self._locked and not self._collapsed)
         self._update_toggle_icon()
 
     def _apply_locked_state(self) -> None:
@@ -484,32 +420,6 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         self._lock_btn.setIcon(icon)
         self._lock_btn.setToolTip("Unlock toolbar position" if self._locked else "Lock toolbar position")
 
-    # ── Config dialog ─────────────────────────────────────────────────────────
-
-    def _open_config_dialog(self) -> None:
-        dlg = ToolbarConfigDialog(
-            current_orientation=self._orientation,
-            enabled_keys=self._button_keys,
-            parent=self,
-        )
-        dlg.orientation_changed.connect(self._on_live_orientation_change)
-
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            final_orientation = dlg.selected_orientation
-            if final_orientation != self._orientation:
-                self.set_orientation(final_orientation)
-
-            final_keys = dlg.enabled_button_keys
-            if final_keys != self._button_keys:
-                self.update_button_keys(final_keys)
-
-    def _on_live_orientation_change(self, orientation: str) -> None:
-        """Apply orientation live (preview from config dialog — not yet saved)."""
-        if orientation == self._orientation:
-            return
-        self._orientation = orientation
-        self._rebuild_button_body()
-
     # ── Settings ──────────────────────────────────────────────────────────────
 
     def _save_settings(self) -> None:
@@ -527,7 +437,48 @@ class QuickToolbarOverlay(BaseOverlayWindow):
         except Exception:
             log.debug("QuickToolbarOverlay: could not save toolbar settings")
 
+    # ── Overlay API ───────────────────────────────────────────────────────────
+
+    def set_overlay_opacity(self, opacity: float) -> None:
+        """Set overlay background opacity in the range 0.0 – 1.0."""
+        self._frame.set_bg_opacity(max(0.1, min(1.0, opacity)))
+
+    def set_overlay_scale(self, scale: float) -> None:
+        """Resize the window proportionally to *scale* (1.0 = 100%)."""
+        scale = max(0.25, min(4.0, scale))
+        if self._base_size is None:
+            s = self.size()
+            self._base_size = (s.width(), s.height())
+        bw, bh = self._base_size
+        self._overlay_scale = scale
+        self.resize(max(80, round(bw * scale)), max(40, round(bh * scale)))
+
+    @property
+    def overlay_scale(self) -> float:
+        """Currently applied scale factor."""
+        return self._overlay_scale
+
+    def start_drag(self, pos: QPoint) -> None:
+        self._drag_pos = pos
+
+    def do_drag(self, pos: QPoint) -> None:
+        if self._drag_pos is not None:
+            delta = pos - self._drag_pos
+            self.move(self.pos() + delta)
+            self._drag_pos = pos
+
+    def stop_drag(self) -> None:
+        self._drag_pos = None
+
     # ── Events ────────────────────────────────────────────────────────────────
+
+    def moveEvent(self, event) -> None:  # noqa: ANN001
+        super().moveEvent(event)
+        self.position_changed.emit()
+
+    def resizeEvent(self, event) -> None:  # noqa: ANN001
+        super().resizeEvent(event)
+        self.position_changed.emit()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
         pass  # no drop-shadow; toolbar sits flush against its frame
