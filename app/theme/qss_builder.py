@@ -504,6 +504,7 @@ QSlider::sub-page:horizontal {{ background: rgba(87, 199, 255, 120); border-radi
     border-top-right-radius: 8px;
 }}
 #OverlayHandleBar QPushButton {{ min-height: 0px; padding: 2px; }}
+#ToolbarActionButton {{ min-height: 0px; padding: 2px 10px; }}
 /* Badge used in overlays to highlight a count / summary */
 #OverlayBadge {{
     background: rgba(216, 179, 106, 40);

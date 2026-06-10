@@ -220,6 +220,7 @@ class MainWindow(QWidget):
 
         self._toolbar_page.toggle_toolbar_requested.connect(self._toolbar_coord.toggle)
         self._toolbar_page.orientation_changed.connect(self._toolbar_coord.apply_orientation)
+        self._toolbar_page.scale_changed.connect(self._toolbar_coord.apply_scale)
         self._toolbar_page.buttons_changed.connect(self._toolbar_coord.apply_button_keys)
         self._toolbar_coord.visibility_changed.connect(self._toolbar_page.set_toolbar_visible)
         self._toolbar_page.set_toolbar_visible(self._toolbar_coord.is_visible)

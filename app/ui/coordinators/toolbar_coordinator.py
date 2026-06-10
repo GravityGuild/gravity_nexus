@@ -89,6 +89,26 @@ class ToolbarCoordinator(Coordinator):
             except RuntimeError:
                 self._overlay = None
 
+    def apply_scale(self, _scale: float) -> None:
+        """Recreate the live overlay at the new scale (scale is baked into button sizes at construction)."""
+        if self._overlay is None:
+            return
+        was_visible = False
+        try:
+            was_visible = self._overlay.isVisible()
+            pos = self._overlay.pos()
+            positions = self._svc.settings.overlay.positions
+            prev = positions.get("toolbar", (pos.x(), pos.y(), 0, 0))
+            positions["toolbar"] = (pos.x(), pos.y(), prev[2] if len(prev) > 2 else 0, prev[3] if len(prev) > 3 else 0)
+            self._svc.save()
+            self._overlay.destroyed.disconnect(self._on_overlay_destroyed)
+            self._overlay.close()
+        except RuntimeError:
+            pass
+        self._overlay = None
+        if was_visible:
+            self._create_overlay()
+
     def apply_button_keys(self, keys: list[str]) -> None:
         """Apply a button-key change to the live overlay."""
         if self._overlay is not None:
@@ -106,7 +126,6 @@ class ToolbarCoordinator(Coordinator):
 
         settings = self._svc.settings
         overlay.set_overlay_opacity(settings.overlay.opacity)
-        overlay.set_overlay_scale(settings.overlay.scale)
 
         saved = settings.overlay.positions.get("toolbar")
         if saved:

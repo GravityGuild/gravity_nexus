@@ -143,7 +143,9 @@ class SettingsService:
         s.toolbar.enabled = self._get(q, "enabled", s.toolbar.enabled)
         s.toolbar.collapsed = self._get(q, "collapsed", s.toolbar.collapsed)
         s.toolbar.locked = self._get(q, "locked", s.toolbar.locked)
-        s.toolbar.orientation = self._get(q, "orientation", s.toolbar.orientation)
+        raw_orientation = self._get(q, "orientation", s.toolbar.orientation)
+        s.toolbar.orientation = "right" if raw_orientation in ("horizontal", "right") else "left"
+        s.toolbar.scale = float(self._get(q, "scale", s.toolbar.scale))
         keys_raw = q.value("button_keys")
         if keys_raw:
             try:
@@ -250,6 +252,7 @@ class SettingsService:
         q.setValue("collapsed", s.toolbar.collapsed)
         q.setValue("locked", s.toolbar.locked)
         q.setValue("orientation", s.toolbar.orientation)
+        q.setValue("scale", s.toolbar.scale)
         q.setValue("button_keys", json.dumps(s.toolbar.button_keys))
         q.endGroup()
 
