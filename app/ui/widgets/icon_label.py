@@ -70,6 +70,7 @@ class AppIcon(str, Enum):
     CHEVRON_RIGHT = "chevron-right.svg"
     CHEVRON_RIGHT_BOX_OUTLINE = "chevron-right-box-outline.svg"
     CHEVRON_UP_BOX_OUTLINE = "chevron-up-box-outline.svg"
+    CLOCK_OUTLINE = "clock-outline.svg"
     CLOSE = "close.svg"
     CLOSE_THICK = "close-thick.svg"
     CODE_BRACES = "code-braces.svg"

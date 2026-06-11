@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from PySide6.QtCore import Qt, QTimer, Slot
 from PySide6.QtWidgets import (
@@ -29,6 +29,9 @@ from ui.widgets.themed_button import ThemedButton
 from ui.widgets.themed_label import ThemedLabel
 from ui.widgets.themed_widgets import ThemedComboBox, ThemedLineEdit
 from ui.widgets.popup_search_bar import PopupSearchBar
+
+if TYPE_CHECKING:
+    from ui.coordinators.timer_coordinator import TimerCoordinator
 
 log = logging.getLogger(__name__)
 
@@ -79,11 +82,13 @@ class DevToolsPage(QWidget):
     def __init__(
         self,
         fake_log_svc: FakeLogService,
+        timer_coord: Optional["TimerCoordinator"] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("PageWrapper")
         self._svc = fake_log_svc
+        self._timer_coord = timer_coord
         self._parser_svc = registry.get(ILogParserService)
         self._replay_file_path: Optional[Path] = None
         self._search_popup: Optional[PopupSearchBar] = None
@@ -363,8 +368,56 @@ class DevToolsPage(QWidget):
         search_card.add_widget(self._search_result_lbl)
         vl.addWidget(search_card)
 
+        vl.addWidget(self._build_timer_card())
+
         vl.addStretch()
         return scroll
+
+    def _build_timer_card(self) -> SettingsCard:
+        card = SettingsCard(
+            "Timer Windows",
+            "Test the floating timer window system — add timers, open new windows, "
+            "then drag bars between windows or to empty space.",
+        )
+
+        add_row = QHBoxLayout()
+        name_lbl = ThemedLabel("Name:")
+        name_lbl.setFixedWidth(42)
+        self._timer_name_edit = ThemedLineEdit("Buff Name")
+        self._timer_name_edit.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        dur_lbl = ThemedLabel("Secs:")
+        dur_lbl.setFixedWidth(38)
+        self._timer_dur_edit = ThemedLineEdit("60")
+        self._timer_dur_edit.setFixedWidth(60)
+        self._add_timer_btn = ThemedButton("Add Timer", ThemedButton.VARIANT_PRIMARY)
+        self._add_timer_btn.clicked.connect(self._on_add_timer)
+        add_row.addWidget(name_lbl)
+        add_row.addWidget(self._timer_name_edit)
+        add_row.addWidget(dur_lbl)
+        add_row.addWidget(self._timer_dur_edit)
+        add_row.addWidget(self._add_timer_btn)
+        card.add_layout(add_row)
+
+        action_row = QHBoxLayout()
+        new_win_btn = ThemedButton("New Window", ThemedButton.VARIANT_SECONDARY)
+        new_win_btn.clicked.connect(self._on_new_timer_window)
+        action_row.addWidget(new_win_btn)
+        action_row.addStretch()
+        card.add_layout(action_row)
+
+        status_row = QHBoxLayout()
+        self._timer_status_lbl = ThemedLabel(
+            "", font_size=FontSize.SMALL, color_role=ColorRole.TEXT_MUTED
+        )
+        refresh_btn = ThemedButton("Refresh", ThemedButton.VARIANT_GHOST)
+        refresh_btn.clicked.connect(self._refresh_timer_status)
+        status_row.addWidget(self._timer_status_lbl)
+        status_row.addStretch()
+        status_row.addWidget(refresh_btn)
+        card.add_layout(status_row)
+
+        self._refresh_timer_status()
+        return card
 
     # ── Signal wiring ──────────────────────────────────────────────────────────
 
@@ -546,3 +599,33 @@ class DevToolsPage(QWidget):
     def _on_search_submitted(self, value: str) -> None:
         self._search_result_lbl.setText(f'Submitted: "{value}"')
         self._search_result_lbl.set_color_role(ColorRole.ACCENT_PRIMARY)
+
+    # ── Timer windows ──────────────────────────────────────────────────────────
+
+    @Slot()
+    def _on_add_timer(self) -> None:
+        if self._timer_coord is None:
+            return
+        name = self._timer_name_edit.text().strip() or "Timer"
+        try:
+            duration = max(1, min(3600, int(self._timer_dur_edit.text())))
+        except ValueError:
+            duration = 60
+        self._timer_coord.add_timer(name, duration)
+        self._refresh_timer_status()
+
+    @Slot()
+    def _on_new_timer_window(self) -> None:
+        if self._timer_coord is not None:
+            self._timer_coord.open_window()
+            self._refresh_timer_status()
+
+    def _refresh_timer_status(self) -> None:
+        if self._timer_coord is None:
+            self._timer_status_lbl.setText("Timer coordinator not available.")
+            return
+        w = self._timer_coord.window_count
+        t = self._timer_coord.total_timer_count
+        self._timer_status_lbl.setText(
+            f"{w} window{'s' if w != 1 else ''}, {t} timer{'s' if t != 1 else ''}"
+        )

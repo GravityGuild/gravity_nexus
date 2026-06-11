@@ -154,6 +154,27 @@ class SettingsService:
                 pass
         q.endGroup()
 
+        # Timer
+        q.beginGroup("timer")
+        s.timer.label_position = self._get(q, "label_position", s.timer.label_position)
+        s.timer.time_position  = self._get(q, "time_position",  s.timer.time_position)
+        s.timer.bar_height     = int(self._get(q, "bar_height",  s.timer.bar_height))
+        s.timer.bar_spacing    = int(self._get(q, "bar_spacing", s.timer.bar_spacing))
+        s.timer.bar_font_size  = int(self._get(q, "bar_font_size", s.timer.bar_font_size))
+        timers_raw = q.value("timers")
+        if timers_raw:
+            try:
+                s.timer.timers = json.loads(timers_raw)
+            except Exception:
+                pass
+        presets_raw = q.value("color_presets")
+        if presets_raw:
+            try:
+                s.timer.color_presets = json.loads(presets_raw)
+            except Exception:
+                pass
+        q.endGroup()
+
         # Who Lookup
         q.beginGroup("who_lookup")
         s.who_lookup.enabled = self._get(q, "enabled", s.who_lookup.enabled)
@@ -254,6 +275,16 @@ class SettingsService:
         q.setValue("orientation", s.toolbar.orientation)
         q.setValue("scale", s.toolbar.scale)
         q.setValue("button_keys", json.dumps(s.toolbar.button_keys))
+        q.endGroup()
+
+        q.beginGroup("timer")
+        q.setValue("label_position", s.timer.label_position)
+        q.setValue("time_position",  s.timer.time_position)
+        q.setValue("bar_height",     s.timer.bar_height)
+        q.setValue("bar_spacing",    s.timer.bar_spacing)
+        q.setValue("bar_font_size",  s.timer.bar_font_size)
+        q.setValue("timers",         json.dumps(s.timer.timers))
+        q.setValue("color_presets",  json.dumps(s.timer.color_presets))
         q.endGroup()
 
         q.beginGroup("who_lookup")

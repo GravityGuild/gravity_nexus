@@ -119,6 +119,19 @@ class DkpLookupSettings:
 
 
 @dataclass
+class TimerSettings:
+    """Settings for countdown timer overlays."""
+
+    label_position: str = "above"    # "above" | "inside"
+    time_position: str = "outside"   # "outside" | "inside"
+    bar_height: int = 48             # px
+    bar_spacing: int = 2             # px
+    bar_font_size: int = 9           # pt
+    timers: list[dict] = field(default_factory=list)
+    color_presets: list[dict] = field(default_factory=list)
+
+
+@dataclass
 class FeatureFlagsSettings:
     """Persisted on/off state for in-development feature flags."""
 
@@ -137,6 +150,7 @@ class AppSettings:
     appearance: AppearanceSettings = field(default_factory=AppearanceSettings)
     gravity_bot: GravityBotSettings = field(default_factory=GravityBotSettings)
     toolbar: ToolbarSettings = field(default_factory=ToolbarSettings)
+    timer: TimerSettings = field(default_factory=TimerSettings)
     who_lookup: WhoLookupSettings = field(default_factory=WhoLookupSettings)
     item_search: ItemSearchSettings = field(default_factory=ItemSearchSettings)
     dkp_lookup: DkpLookupSettings = field(default_factory=DkpLookupSettings)

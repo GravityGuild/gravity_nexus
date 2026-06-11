@@ -218,6 +218,8 @@ class MainWindow(QWidget):
         self._positioning_manager.set_all_closed_callback(self._overlays_page.reset_positioning_button)
         self._positioning_manager.set_single_dismissed_callback(self._overlays_page.on_single_overlay_dismissed)
 
+        self._timer_page.settings_changed.connect(self._timer_coord.apply_settings)
+
         self._toolbar_page.toggle_toolbar_requested.connect(self._toolbar_coord.toggle)
         self._toolbar_page.orientation_changed.connect(self._toolbar_coord.apply_orientation)
         self._toolbar_page.scale_changed.connect(self._toolbar_coord.apply_scale)
