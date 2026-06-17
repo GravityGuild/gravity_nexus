@@ -90,7 +90,6 @@ class MainWindow(QWidget):
         self._quitting: bool = False
 
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setMinimumSize(1100, 720)
         self.resize(1280, 820)
         self.setWindowTitle("Gravity Nexus")

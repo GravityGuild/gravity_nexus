@@ -184,7 +184,10 @@ class ThemeManager:
         self._current_font_pt = pt
         qss = QssBuilder.build(self._spec, pt, use_orbitron_headings=self._use_orbitron_headings)
         app.setStyleSheet(qss)
-        app.setFont(QFont(self._spec.font_family(FontRole.BODY), pt))
+        _font = QFont(self._spec.font_family(FontRole.BODY), pt)
+        _font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
+        _font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+        app.setFont(_font)
 
     def _register_fonts(self) -> None:
         """Register bundled fonts with Qt's font database (runs once)."""

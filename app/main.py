@@ -48,8 +48,9 @@ from PySide6.QtCore import Qt, QEventLoop, QThread, Signal
 from PySide6.QtGui import QIcon, QSurfaceFormat
 from PySide6.QtWidgets import QApplication, QDialog, QSystemTrayIcon, QMenu
 
+
 QApplication.setHighDpiScaleFactorRoundingPolicy(
-    Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor
 )
 
 
