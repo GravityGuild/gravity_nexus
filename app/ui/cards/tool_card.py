@@ -22,7 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from theme.colors import ACCENT_CYAN_RGB
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.widgets.icon_label import AppIcon, IconLabel
 from ui.widgets.toggle_switch import ToggleSwitch
 
@@ -59,7 +60,7 @@ class ToolCard(QFrame):
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
-        self._chevron_label = IconLabel(AppIcon.CHEVRON_DOWN, color=ACCENT_CYAN_RGB, size=40)
+        self._chevron_label = IconLabel(AppIcon.CHEVRON_DOWN, color=ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY), size=40)
 
         self.setObjectName("ToolCard")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)

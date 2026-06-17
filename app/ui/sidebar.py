@@ -16,11 +16,8 @@ from PySide6.QtWidgets import (
     QAbstractButton,
 )
 
-from theme.colors import (
-    ACCENT_CYAN_RGB,
-    TEXT_PRIMARY_RGB,
-    TEXT_SECONDARY_RGB,
-)
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.pages.page_config import PageConfig
 from ui.widgets.icon_label import AppIcon, icon_pixmap
 
@@ -98,6 +95,13 @@ class NavButton(QAbstractButton):
         super().leaveEvent(event)
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
+        tm = ThemeManager.instance()
+
+        def _qc(role: ColorRole, alpha: int = 255) -> QColor:
+            c = QColor(tm.get_color(role))
+            c.setAlpha(alpha)
+            return c
+
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
@@ -105,36 +109,22 @@ class NavButton(QAbstractButton):
         r = self.rect()
 
         if self._selected:
-            # Selected: solid accent background + left glow bar
-            bg = QColor(*ACCENT_CYAN_RGB, 28)
-            p.fillRect(r, bg)
+            p.fillRect(r, _qc(ColorRole.ACCENT_PRIMARY, 28))
 
-            # Left accent bar
-            accent_bar_color = QColor(*ACCENT_CYAN_RGB, 220)
-            p.setBrush(accent_bar_color)
+            p.setBrush(_qc(ColorRole.ACCENT_PRIMARY, 220))
             p.setPen(Qt.PenStyle.NoPen)
             p.drawRoundedRect(0, 6, 3, r.height() - 12, 2, 2)
 
-            text_color = QColor(*TEXT_PRIMARY_RGB)
-            icon_color = QColor(*ACCENT_CYAN_RGB)
+            text_color = _qc(ColorRole.TEXT_PRIMARY)
+            icon_color = _qc(ColorRole.ACCENT_PRIMARY)
 
         elif self._hover_value > 0.001:
-            # Hover: animated fade
-            alpha = int(22 * self._hover_value)
-            p.fillRect(r, QColor(*ACCENT_CYAN_RGB, alpha))
-            text_color = QColor(
-                int(TEXT_PRIMARY_RGB[0]),
-                int(TEXT_PRIMARY_RGB[1]),
-                int(TEXT_PRIMARY_RGB[2]),
-                int(180 + 75 * self._hover_value),
-            )
-            icon_color = QColor(
-                *ACCENT_CYAN_RGB,
-                int(140 + 80 * self._hover_value),
-            )
+            p.fillRect(r, _qc(ColorRole.ACCENT_PRIMARY, int(22 * self._hover_value)))
+            text_color = _qc(ColorRole.TEXT_PRIMARY, int(180 + 75 * self._hover_value))
+            icon_color = _qc(ColorRole.ACCENT_PRIMARY, int(140 + 80 * self._hover_value))
         else:
-            text_color = QColor(*TEXT_SECONDARY_RGB)
-            icon_color = QColor(*TEXT_SECONDARY_RGB, 160)
+            text_color = _qc(ColorRole.TEXT_SECONDARY)
+            icon_color = _qc(ColorRole.TEXT_SECONDARY, 160)
 
         # Icon — pixmap or text/emoji
         # TODO: Update to use icon module
@@ -358,11 +348,12 @@ class _StatusDot(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
-        from theme.colors import SUCCESS_RGB, TEXT_SECONDARY_RGB  # noqa: PLC0415
-        rgb = SUCCESS_RGB if self._status == "online" else TEXT_SECONDARY_RGB
+        role = ColorRole.SUCCESS if self._status == "online" else ColorRole.TEXT_SECONDARY
+        c = QColor(ThemeManager.instance().get_color(role))
+        c.setAlpha(200)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor(*rgb, 200))
+        p.setBrush(c)
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(1, 1, 6, 6)
         p.end()
@@ -381,16 +372,19 @@ class _AvatarWidget(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
-        from theme.colors import ACCENT_CYAN_RGB, TEXT_PRIMARY_RGB  # noqa: PLC0415
+        tm = ThemeManager.instance()
+        accent = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor(*ACCENT_CYAN_RGB, 50))
-        p.setPen(QColor(*ACCENT_CYAN_RGB, 160))
+        accent.setAlpha(50)
+        p.setBrush(accent)
+        accent.setAlpha(160)
+        p.setPen(accent)
         p.drawEllipse(1, 1, 29, 29)
         font = self.font()
         font.setPointSize(12)
         p.setFont(font)
-        p.setPen(QColor(*TEXT_PRIMARY_RGB))
+        p.setPen(QColor(tm.get_color(ColorRole.TEXT_PRIMARY)))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self._letter)
         p.end()
 
@@ -450,12 +444,14 @@ class _ProfileSection(QWidget):
         super().mouseReleaseEvent(event)
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
-        from theme.colors import ACCENT_CYAN_RGB  # noqa: PLC0415
+        accent = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY))
         p = QPainter(self)
         r = self.rect()
         if self._hover:
-            p.fillRect(r, QColor(*ACCENT_CYAN_RGB, 18))
-        p.setPen(QColor(*ACCENT_CYAN_RGB, 25))
+            accent.setAlpha(18)
+            p.fillRect(r, accent)
+        accent.setAlpha(25)
+        p.setPen(accent)
         p.drawLine(0, 0, r.width(), 0)
         p.end()
 
@@ -506,10 +502,14 @@ class _ProfilePopup(QWidget):
         self.logout_clicked.emit()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
-        from theme.colors import CARD_BG_RGB, ACCENT_CYAN_RGB  # noqa: PLC0415
+        tm = ThemeManager.instance()
+        bg = QColor(tm.get_color(ColorRole.BG_4))
+        bg.setAlpha(252)
+        border = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
+        border.setAlpha(65)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor(*CARD_BG_RGB, 252))
-        p.setPen(QColor(*ACCENT_CYAN_RGB, 65))
+        p.setBrush(bg)
+        p.setPen(border)
         p.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
         p.end()

@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (
 
 from core.registry import registry
 from services.protocols import IAuthService, IGravityBotService, ISettingsService, ILogParserService
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
+from theme.themes import THEMES
 from theme.theme_manager import FONT_SIZE_OPTIONS, ThemeManager
 from ui.cards.settings_card import SettingsCard
 from ui.sidebar import _StatusDot
@@ -161,27 +162,31 @@ class AppearancePage(QWidget):
         font_card.add_layout(btn_row)
 
         # ── Theme card ────────────────────────────────────────────────────────
-        if feature_enabled("theme_selector", self._svc.settings):
-            theme_card = SettingsCard("Theme", "UI colour scheme (future releases).")
-            combo = ThemedComboBox()
-            for t in ["Cosmic (Default)", "Deep Space", "Amber Alert", "Frost"]:
-                combo.addItem(t)
-            combo.setEnabled(False)  # placeholder — themes not yet implemented
-            theme_card.add_widget(combo)
-            vl.addWidget(theme_card)
+        theme_card = SettingsCard("Theme", "UI colour scheme. Takes effect immediately.")
+        self._theme_combo = ThemedComboBox()
+        current_theme_name = self._svc.settings.appearance.theme_name
+        for key, spec in THEMES.items():
+            self._theme_combo.addItem(spec.name, userData=key)
+            if key == current_theme_name:
+                self._theme_combo.setCurrentIndex(self._theme_combo.count() - 1)
+        theme_card.add_widget(self._theme_combo)
+        apply_theme_btn = ThemedButton("Apply Theme", ThemedButton.VARIANT_PRIMARY)
+        apply_theme_btn.clicked.connect(self._apply_theme)
+        theme_btn_row = QHBoxLayout()
+        theme_btn_row.addWidget(apply_theme_btn)
+        theme_btn_row.addStretch()
+        theme_card.add_layout(theme_btn_row)
+        vl.addWidget(theme_card)
 
         # ── Typography card ───────────────────────────────────────────────────
-        if feature_enabled("typography_options", self._svc.settings):
-            typo_card = SettingsCard("Typography", "Additional font preferences.")
-            orbitron_row, self._orbitron_toggle = _toggle_row(
-                "Use Orbitron for headings",
-                self._svc.settings.appearance.use_orbitron_headings,
-            )
-            typo_card.add_layout(orbitron_row)
-            contrast_row, _ = _toggle_row("High-contrast mode", False)
-            typo_card.add_layout(contrast_row)
-            vl.addWidget(typo_card)
-            self._orbitron_toggle.toggled.connect(self._on_orbitron_toggled)
+        typo_card = SettingsCard("Typography", "Additional font preferences.")
+        orbitron_row, self._orbitron_toggle = _toggle_row(
+            "Use Orbitron for headings",
+            self._svc.settings.appearance.use_orbitron_headings,
+        )
+        typo_card.add_layout(orbitron_row)
+        vl.addWidget(typo_card)
+        self._orbitron_toggle.toggled.connect(self._on_orbitron_toggled)
 
         vl.addStretch()
 
@@ -190,12 +195,22 @@ class AppearancePage(QWidget):
         outer.addWidget(scroll)
 
     def _apply_font_scale(self) -> None:
-        """Read the combo selection, apply scale, and persist to settings."""
         pt: int = self._font_combo.currentData()
         app = QApplication.instance()
         if app:
-            ThemeManager.instance().set_font_scale(app, pt)
+            ThemeManager.instance().set_font_scale(app, pt)  # type: ignore[arg-type]
         self._svc.settings.appearance.font_size = pt
+        self._svc.save()
+
+    def _apply_theme(self) -> None:
+        name: str = self._theme_combo.currentData()
+        spec = THEMES.get(name)
+        if spec is None:
+            return
+        app = QApplication.instance()
+        if app:
+            ThemeManager.instance().set_theme(app, spec)  # type: ignore[arg-type]
+        self._svc.settings.appearance.theme_name = name
         self._svc.save()
 
     def _on_orbitron_toggled(self, enabled: bool) -> None:
@@ -203,7 +218,7 @@ class AppearancePage(QWidget):
         self._svc.save()
         app = QApplication.instance()
         if app:
-            ThemeManager.instance().apply_orbitron_headings(app, enabled)
+            ThemeManager.instance().apply_orbitron_headings(app, enabled)  # type: ignore[arg-type]
 
 
 # ── Advanced Page ─────────────────────────────────────────────────────────────
@@ -301,7 +316,7 @@ class AdvancedPage(QWidget):
         self._hw_restart_lbl = ThemedLabel(
             "⚠  Rendering backend change takes effect after restart.",
             font_size=FontSize.SMALL,
-            color_role=ColorRole.ACCENT_ALT,
+            color_role=ColorRole.ACCENT_SECONDARY,
         )
         self._hw_restart_lbl.setVisible(False)
         perf_card.add_widget(self._hw_restart_lbl)
@@ -495,7 +510,7 @@ class AboutPage(QWidget):
         title = ThemedLabel(
             "GRAVITY NEXUS",
             font_size=FontSize.HEADING,
-            color_role=ColorRole.ACCENT_ALT,
+            color_role=ColorRole.ACCENT_SECONDARY,
             font_role=FontRole.DISPLAY,
         )
         title.setObjectName("AboutTitle")

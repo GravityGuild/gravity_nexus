@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from core.registry import registry
 from services.protocols import IGravityBotService
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
 from ui.overlays.base_overlay_window import BaseOverlayWindow
 from ui.widgets import HLine
 from ui.widgets.themed_button import ThemedButton

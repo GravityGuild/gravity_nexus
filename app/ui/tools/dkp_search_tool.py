@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from core.registry import registry
 from services.protocols import ISettingsService
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
 from ui.cards.tool_card import ToolCard
 from ui.widgets import HLine
 from ui.widgets.themed_label import ThemedLabel

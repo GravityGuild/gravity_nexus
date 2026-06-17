@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWi
 from core.registry import registry
 from feature_flags import FEATURE_REGISTRY
 from services.protocols import ISettingsService
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
 from ui.cards.settings_card import SettingsCard
 from ui.pages.pages import _make_page_scroll, _page_header
 from ui.widgets.themed_label import ThemedLabel

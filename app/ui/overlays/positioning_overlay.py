@@ -13,8 +13,8 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from theme.colors import ACCENT_CYAN_RGB, SUCCESS
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
+from theme.theme_manager import ThemeManager
 from ui.overlays.base_overlay_window import BaseOverlayWindow
 from ui.widgets.icon_label import icon_pixmap, inline_icon_html, AppIcon
 from ui.widgets.themed_button import ThemedButton
@@ -75,9 +75,11 @@ class PositioningOverlay(BaseOverlayWindow):
     # ── Internal ───────────────────────────────────────────────────────────────
 
     def _build_positioning_content(self) -> None:
-        r, g, b = ACCENT_CYAN_RGB
-        _check_icon = inline_icon_html(AppIcon.CHECK_BOLD, size=13, color=SUCCESS)
-        arrow_all_icon = inline_icon_html(AppIcon.ARROW_ALL, size=18, color=QColor(r, g, b, 200))
+        tm = ThemeManager.instance()
+        _check_icon = inline_icon_html(AppIcon.CHECK_BOLD, size=13, color=tm.get_color(ColorRole.SUCCESS))
+        accent = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
+        accent.setAlpha(200)
+        arrow_all_icon = inline_icon_html(AppIcon.ARROW_ALL, size=18, color=accent)
         hint = ThemedLabel(
             f"{arrow_all_icon} drag to reposition",
             font_size=FontSize.MEDIUM,
@@ -90,7 +92,7 @@ class PositioningOverlay(BaseOverlayWindow):
 
     def _build_button_row(self) -> None:
         self._save_btn = ThemedButton("", ThemedButton.VARIANT_PRIMARY)
-        self._save_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=14, color=SUCCESS)))
+        self._save_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=14, color=ThemeManager.instance().get_color(ColorRole.SUCCESS))))
         self._save_btn.setToolTip("Save position")
         self._save_btn.setCursor(Qt.CursorShape.ArrowCursor)
         self._save_btn.clicked.connect(self._on_save)
@@ -136,10 +138,11 @@ class PositioningOverlay(BaseOverlayWindow):
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
         super().paintEvent(event)
+        accent = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY))
+        accent.setAlpha(80)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r, g, b = ACCENT_CYAN_RGB
-        pen = QPen(QColor(r, g, b, 80))
+        pen = QPen(accent)
         pen.setWidth(1)
         pen.setStyle(Qt.PenStyle.DashLine)
         p.setPen(pen)

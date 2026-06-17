@@ -11,7 +11,8 @@ from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
 from models.timer_model import TimerData
 from models.settings_model import TimerSettings
-from theme.colors import ACCENT_GOLD_RGB
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.overlays.base_overlay_window import BaseOverlayWindow
 from ui.widgets.themed_button import ThemedButton
 from ui.widgets.timer_bar_widget import TimerBarWidget, TIMER_MIME_TYPE
@@ -44,8 +45,9 @@ class _InsertIndicator(QWidget):
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001
         p = QPainter(self)
-        cr, cg, cb = ACCENT_GOLD_RGB
-        p.setPen(QPen(QColor(cr, cg, cb, 220), 2))
+        c = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_SECONDARY))
+        c.setAlpha(220)
+        p.setPen(QPen(c, 2))
         p.drawLine(0, self._y, self.width(), self._y)
         p.end()
 
@@ -57,7 +59,7 @@ class _TimerListPane(QWidget):
         super().__init__(parent)
         self._indicator: _InsertIndicator = None  # type: ignore[assignment]  # guard childEvent during init
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setContentsMargins(0, 4, 0, 6)
         self._layout.setSpacing(2)
         self._layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
@@ -90,6 +92,7 @@ class _TimerListPane(QWidget):
             window = self._owner()
             if window is not None:
                 window._handle_drop(event.mimeData(), insert_idx)
+
             event.acceptProposedAction()
 
     def _owner(self) -> Optional["TimerWindowOverlay"]:

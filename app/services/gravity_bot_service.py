@@ -290,6 +290,7 @@ class GravityBotService(QObject):
     _CHARACTER_SET_RETRY_MS = 2_000
     # No log activity for this long → assume force-quit or crashed client
     _INACTIVITY_TIMEOUT_MS = 1_800_000  # 30 minutes
+    _CHARACTER_HEARTBEAT_MS = 300_000   # 5 minutes
 
     _WHO_DEDUP_WINDOW: float = 30.0    # seconds — suppress identical who_result within this window
     _WHO_REFRESH_WINDOW: float = 300.0  # seconds — force re-send after this long for last-seen refresh
@@ -321,6 +322,9 @@ class GravityBotService(QObject):
         self._inactivity_timer.setSingleShot(True)
         self._inactivity_timer.setInterval(self._INACTIVITY_TIMEOUT_MS)
         self._inactivity_timer.timeout.connect(self._on_inactivity_timeout)
+        self._heartbeat_timer = QTimer(self)
+        self._heartbeat_timer.setInterval(self._CHARACTER_HEARTBEAT_MS)
+        self._heartbeat_timer.timeout.connect(self._on_heartbeat_tick)
         self._raids_cache: Optional[tuple[bool, str]] = None
         self._raids_cache_ts: float = 0.0
         self._raids_fetch_in_flight: bool = False
@@ -582,8 +586,10 @@ class GravityBotService(QObject):
 
         if character != self.NO_CHARACTER:
             self._inactivity_timer.start()
+            self._heartbeat_timer.start()
         else:
             self._inactivity_timer.stop()
+            self._heartbeat_timer.stop()
         self._send_character_set()
 
     def update_character_state(self, state: str) -> None:
@@ -772,6 +778,12 @@ class GravityBotService(QObject):
             self._current_character,
         )
         self.set_character("")
+
+    @Slot()
+    def _on_heartbeat_tick(self) -> None:
+        if self._inactivity_timer.isActive():
+            log.debug("character_set heartbeat: %s", self._current_character)
+            self._send_character_set()
 
 
 

@@ -5,7 +5,7 @@ Any service that needs to react to parsed log lines should subclass
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import ClassVar, Optional
 
 from PySide6.QtCore import QObject
 
@@ -79,6 +79,12 @@ class LogMatcher(QObject):
     #: Defaults to the main EQ log only.  Override to subscribe to dbg.txt
     #: events (``{LogSource.DBG_TXT}``) or both sources.
     SOURCES: frozenset[LogSource] = frozenset({LogSource.EQ_LOG})
+
+    #: Set to ``True`` to receive item names pre-parsed from each message.
+    #: When any enabled matcher has this set, ``event.linked_items`` will be a
+    #: ``frozenset[str]`` of item names found in the message (empty if none).
+    #: The extraction runs once per event regardless of how many matchers opt in.
+    NEEDS_ITEM_LINKS: ClassVar[bool] = False
 
     def __init__(self, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)

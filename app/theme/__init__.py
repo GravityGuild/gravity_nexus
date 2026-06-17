@@ -3,15 +3,18 @@
 Typical imports::
 
     from theme import ThemeManager, ColorRole, FontRole, FontSize
-    from theme import DARK_NAVY, FONT_SIZE_OPTIONS
+    from theme import THEMES, DEFAULT_THEME_NAME, FONT_SIZE_OPTIONS
 """
-from theme.spec import (
+from theme.theme_spec import (
     ColorRole,
     FontRole,
     FontSize,
     FONT_SIZE_BASE_PX,
     ThemeSpec,
-    DARK_NAVY,
+)
+from theme.themes import (
+    THEMES,
+    DEFAULT_THEME_NAME,
 )
 from theme.theme_manager import (
     ThemeManager,
@@ -25,7 +28,8 @@ __all__ = [
     "FontSize",
     "FONT_SIZE_BASE_PX",
     "ThemeSpec",
-    "DARK_NAVY",
+    "THEMES",
+    "DEFAULT_THEME_NAME",
     "ThemeManager",
     "FONT_SIZE_OPTIONS",
     "DEFAULT_FONT_PT",

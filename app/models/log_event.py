@@ -35,4 +35,5 @@ class LogEvent:
     message: str
     kind: LogEventKind = LogEventKind.UNKNOWN
     source: LogSource = field(default=LogSource.EQ_LOG)
+    linked_items: dict[str, str] | None = field(default=None, compare=False, repr=False)
 

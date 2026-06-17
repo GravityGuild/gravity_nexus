@@ -60,7 +60,7 @@ class NotificationSettings:
 
 @dataclass
 class AppearanceSettings:
-    theme_name: str = "cosmic"
+    theme_name: str = "default"
     font_size: int = 16          # pt — matches _DEFAULT_FONT_PT in theme_manager
     use_orbitron_headings: bool = True
 
@@ -122,13 +122,14 @@ class DkpLookupSettings:
 class TimerSettings:
     """Settings for countdown timer overlays."""
 
-    label_position: str = "above"    # "above" | "inside"
+    label_position: str = "inside"    # "above" | "inside"
     time_position: str = "outside"   # "outside" | "inside"
-    bar_height: int = 48             # px
-    bar_spacing: int = 2             # px
-    bar_font_size: int = 9           # pt
+    bar_height: int = 20             # px
+    bar_spacing: int = 1             # px
+    bar_font_size: int = 12           # pt
     timers: list[dict] = field(default_factory=list)
     color_presets: list[dict] = field(default_factory=list)
+    default_timer_overrides: dict[str, bool] = field(default_factory=dict)
 
 
 @dataclass

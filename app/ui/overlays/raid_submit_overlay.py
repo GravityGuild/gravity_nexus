@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
 from ui.overlays.base_overlay_window import BaseOverlayWindow
 from ui.widgets.themed_button import ThemedButton
 from ui.widgets.themed_label import ThemedLabel
@@ -67,7 +67,7 @@ class RaidSubmitOverlay(BaseOverlayWindow):
         badge = ThemedLabel(
             f"  {len(self._raw_names)} lines captured  ",
             font_size=FontSize.SMALL,
-            color_role=ColorRole.ACCENT_ALT,
+            color_role=ColorRole.ACCENT_SECONDARY,
         )
         badge.setObjectName("OverlayBadge")
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)

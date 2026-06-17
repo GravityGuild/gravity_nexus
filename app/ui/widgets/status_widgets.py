@@ -6,13 +6,8 @@ from typing import Optional
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
 
-from theme.colors import (
-    ACCENT_CYAN_RGB,
-    ERROR_RGB,
-    SUCCESS_RGB,
-    TEXT_SECONDARY_RGB,
-    WARNING_RGB,
-)
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.widgets.h_line import HLine
 
 # ── SectionHeader ─────────────────────────────────────────────────────────────
@@ -38,12 +33,12 @@ class SectionHeader(QWidget):
 
 # ── StatusIndicator ───────────────────────────────────────────────────────────
 
-_STATUS_COLORS: dict[str, tuple[int, int, int]] = {
-    "online": SUCCESS_RGB,
-    "offline": TEXT_SECONDARY_RGB,
-    "warning": WARNING_RGB,
-    "error": ERROR_RGB,
-    "connecting": ACCENT_CYAN_RGB,
+_STATUS_COLOR_ROLES: dict[str, ColorRole] = {
+    "online": ColorRole.SUCCESS,
+    "offline": ColorRole.TEXT_SECONDARY,
+    "warning": ColorRole.WARNING,
+    "error": ColorRole.ERROR,
+    "connecting": ColorRole.ACCENT_PRIMARY,
 }
 
 
@@ -91,11 +86,14 @@ class _DotWidget(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
-        rgb = _STATUS_COLORS.get(self._status, TEXT_SECONDARY_RGB)
+        role = _STATUS_COLOR_ROLES.get(self._status, ColorRole.TEXT_SECONDARY)
+        base = QColor(ThemeManager.instance().get_color(role))
+        brush_c = QColor(base); brush_c.setAlpha(220)
+        pen_c = QColor(base); pen_c.setAlpha(100)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor(*rgb, 220))
-        p.setPen(QPen(QColor(*rgb, 100), 1))
+        p.setBrush(brush_c)
+        p.setPen(QPen(pen_c, 1))
         p.drawEllipse(1, 1, 6, 6)
         p.end()
 

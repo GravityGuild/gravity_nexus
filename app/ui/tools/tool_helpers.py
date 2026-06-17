@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QVBoxLayout, QWidget
 
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
 from ui.widgets.themed_button import ThemedButton
 from ui.widgets.themed_label import ThemedLabel
 from ui.widgets.toggle_switch import ToggleSwitch

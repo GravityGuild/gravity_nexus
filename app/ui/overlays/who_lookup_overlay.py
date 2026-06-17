@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from core.registry import registry
 from services.protocols import IGravityBotService, ISettingsService
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
 from ui.overlays.base_overlay_window import BaseOverlayWindow
 from ui.widgets import HLine
 from ui.widgets.themed_button import ThemedButton
@@ -76,7 +76,7 @@ class WhoLookupOverlay(BaseOverlayWindow):
         self._name_lbl = ThemedLabel("", font_size=FontSize.XL, color_role=ColorRole.ACCENT_PRIMARY)
         name_row.addWidget(self._name_lbl)
 
-        self._bot_badge = ThemedLabel("  Bot Account  ", font_size=FontSize.SMALL, color_role=ColorRole.ACCENT_ALT)
+        self._bot_badge = ThemedLabel("  Bot Account  ", font_size=FontSize.SMALL, color_role=ColorRole.ACCENT_SECONDARY)
         self._bot_badge.setObjectName("OverlayBadge")
         self._bot_badge.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self._bot_badge.hide()

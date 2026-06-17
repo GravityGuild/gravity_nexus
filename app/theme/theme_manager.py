@@ -4,7 +4,7 @@ Usage::
 
     ThemeManager.instance().apply(app)
     ThemeManager.instance().set_font_scale(app, base_pt=15)
-    ThemeManager.instance().get_color(ColorRole.ACCENT_ALT)   # → "#D8B36A"
+    ThemeManager.instance().get_color(ColorRole.ACCENT_SECONDARY)   # → "#D8B878"
     ThemeManager.instance().get_font_size_px(FontSize.SMALL)  # → 14 (at default scale)
 """
 from __future__ import annotations
@@ -17,8 +17,7 @@ from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from theme.qss_builder import QSS_BASE_PX, QssBuilder
-from theme.spec import (
-    DARK_NAVY,
+from theme.theme_spec import (
     FONT_SIZE_BASE_PX,
     ColorRole,
     FontRole,
@@ -41,11 +40,11 @@ _FONT_FILES: list[str] = [
 # These map a human-readable label to a base pt value.  All QSS font sizes scale
 # proportionally relative to QSS_BASE_PX (13 px) at each of these pt values.
 FONT_SIZE_OPTIONS: list[tuple[str, int]] = [
-    ("Small (13 pt)",       13),
-    ("Normal (16 pt)",      16),
-    ("Large (18 pt)",       18),
+    ("Small (13 pt)", 13),
+    ("Normal (16 pt)", 16),
+    ("Large (18 pt)", 18),
     ("Extra Large (22 pt)", 22),
-    ("Huge (26 pt)",        26),
+    ("Huge (26 pt)", 26),
 ]
 
 _DEFAULT_FONT_PT: int = 16
@@ -65,10 +64,11 @@ class ThemeManager:
     _instance: Optional["ThemeManager"] = None
 
     def __init__(self) -> None:
-        self._spec:                   ThemeSpec = DARK_NAVY
-        self._current_font_pt:        int       = _DEFAULT_FONT_PT
-        self._fonts_loaded:           bool      = False
-        self._use_orbitron_headings:  bool      = True
+        from theme.themes import THEMES, DEFAULT_THEME_NAME
+        self._spec: ThemeSpec = THEMES[DEFAULT_THEME_NAME]
+        self._current_font_pt: int = _DEFAULT_FONT_PT
+        self._fonts_loaded: bool = False
+        self._use_orbitron_headings: bool = True
 
     # ── Singleton ──────────────────────────────────────────────────────────────
 
@@ -86,6 +86,7 @@ class ThemeManager:
         app: QApplication,
         base_font_size_pt: int = _DEFAULT_FONT_PT,
         use_orbitron_headings: bool = True,
+        spec: Optional[ThemeSpec] = None,
     ) -> None:
         """Register fonts and apply the stylesheet to *app*.
 
@@ -98,7 +99,12 @@ class ThemeManager:
             scaled proportionally relative to the 13 px reference scale.
         use_orbitron_headings:
             When False, heading elements use the body font instead of Orbitron.
+        spec:
+            Optional ThemeSpec override.  When provided, replaces the active spec
+            before applying the stylesheet.
         """
+        if spec is not None:
+            self._spec = spec
         self._use_orbitron_headings = use_orbitron_headings
         self._register_fonts()
         self._apply(app, base_font_size_pt)
@@ -198,4 +204,3 @@ class ThemeManager:
                     "Font not found — run scripts/download_fonts.py: %s", font_path
                 )
         self._fonts_loaded = True
-

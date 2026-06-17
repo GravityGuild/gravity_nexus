@@ -42,9 +42,10 @@ class TimerCoordinator(Coordinator):
         self._svc = registry.get(ISettingsService)
 
     def wire_up(self) -> None:
-        window = self._create_window()
-        for name, duration in _DEMO_TIMERS:
-            window.add_timer(TimerData(name=name, duration_secs=duration))
+        pass
+        # window = self._create_window()
+        # for name, duration in _DEMO_TIMERS:
+        #     window.add_timer(TimerData(name=name, duration_secs=duration))
 
     def shutdown(self) -> None:
         for window in list(self._windows):

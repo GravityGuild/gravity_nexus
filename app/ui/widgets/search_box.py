@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.widgets import ThemedButton, icon_pixmap, AppIcon
+
 
 class SearchBox(QWidget):
     """A search-bar widget combining an icon, line edit, and clear button.
@@ -63,7 +65,8 @@ class SearchBox(QWidget):
         self._edit.returnPressed.connect(self._on_return)
         layout.addWidget(self._edit)
 
-        self._clear_btn = QLabel("✕")
+        self._clear_btn = ThemedButton(text="", variant=ThemedButton.VARIANT_ICON)
+        self._clear_btn.setIcon(icon_pixmap(AppIcon.CLOSE, ThemedButton.ICON_SIZE))
         self._clear_btn.setObjectName("SearchBoxClearBtn")
         self._clear_btn.setFixedSize(16, 16)
         self._clear_btn.setAlignment(Qt.AlignmentFlag.AlignCenter)

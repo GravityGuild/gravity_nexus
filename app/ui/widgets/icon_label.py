@@ -17,16 +17,16 @@ Provides
 Quick examples::
 
     from ui.widgets.icon_label import AppIcon, IconLabel, icon_pixmap
-    from theme.colors import ACCENT_CYAN_RGB, ERROR_RGB
+    from theme.colors import ACCENT_PRIMARY_RGB, ERROR_RGB
 
     # Standalone pixmap (for use elsewhere — e.g. inside a QPainter)
-    px = icon_pixmap(AppIcon.BELL, size=20, color=ACCENT_CYAN_RGB)
+    px = icon_pixmap(AppIcon.BELL, size=20, color=ACCENT_PRIMARY_RGB)
 
     # Icon-only widget
     dot = IconLabel(AppIcon.INFORMATION, color="#57C7FF", size=14)
 
     # Icon + text
-    lbl = IconLabel(AppIcon.ROBOT, "Bot connected", color=ACCENT_CYAN_RGB, size=16)
+    lbl = IconLabel(AppIcon.ROBOT, "Bot connected", color=ACCENT_PRIMARY_RGB, size=16)
 
     # Change at runtime
     lbl.set_icon(AppIcon.BELL_OUTLINE)

@@ -1,32 +1,66 @@
 """Timers settings page."""
 from __future__ import annotations
 
+import json
 from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter
 from PySide6.QtWidgets import (
     QColorDialog,
+    QDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QScrollArea,
     QSizePolicy,
-    QSpinBox,
     QTabWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from core.registry import registry
 from models.timer_model import TimerColorPreset, TimerData, TimerDefinition
+from models.trigger_model import PrimaryEvent, Trigger, TimerAction as TriggerTimerAction
+
+
+def _defn_to_trigger(defn: TimerDefinition) -> Trigger:
+    """Convert a TimerDefinition to a Trigger for the new trigger editor."""
+    pe = PrimaryEvent(event_type="text_match", text_pattern=defn.search_text)
+    timer_action = TriggerTimerAction(label=defn.name, duration_seconds=defn.duration_secs)
+    return Trigger(
+        name=defn.trigger_name or defn.name,
+        enabled=defn.enabled,
+        primary_event=pe,
+        actions=[timer_action],
+    )
+
+
+def _trigger_to_defn(trigger: Trigger, preset_name: str = "Default") -> TimerDefinition:
+    """Convert a Trigger back to a TimerDefinition for the timer tree."""
+    timer_act = next(
+        (a for a in trigger.actions if isinstance(a, TriggerTimerAction)), None
+    )
+    return TimerDefinition(
+        name=timer_act.label if timer_act else trigger.name,
+        duration_secs=timer_act.duration_seconds if timer_act else 30,
+        enabled=trigger.enabled,
+        preset_name=preset_name,
+        trigger_name=trigger.name,
+        search_text=trigger.primary_event.text_pattern,
+        use_regex=False,
+    )
+from services.game_data_loader import get_game_data_file
 from services.protocols import ISettingsService
-from theme.colors import ACCENT_CYAN_RGB
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.cards.settings_card import SettingsCard
 from ui.widgets.themed_button import ThemedButton
 from ui.widgets.themed_widgets import NoScrollSlider, ThemedComboBox
 from ui.widgets.timer_bar_widget import TimerBarWidget, TimerPreviewBar
-from ui.widgets.toggle_switch import ToggleSwitch
+from ui.widgets.timer_tree_widget import TimerTreeWidget
 
 _DEFAULT_PRESETS: list[TimerColorPreset] = [
     TimerColorPreset("Default"),
@@ -58,18 +92,21 @@ class _ColorSwatch(QWidget):
         self.color_changed.emit(color)
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001
+        accent_hex = ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        cr, cg, cb = ACCENT_CYAN_RGB
         if self._color:
+            border = QColor(accent_hex); border.setAlpha(100)
             p.setBrush(QColor(self._color))
-            p.setPen(QColor(cr, cg, cb, 100))
+            p.setPen(border)
         else:
+            border = QColor(accent_hex); border.setAlpha(60)
             p.setBrush(QColor(17, 34, 64, 255))
-            p.setPen(QColor(cr, cg, cb, 60))
+            p.setPen(border)
         p.drawRoundedRect(1, 1, 19, 19, 4, 4)
         if not self._color:
-            p.setPen(QColor(cr, cg, cb, 80))
+            cross = QColor(accent_hex); cross.setAlpha(80)
+            p.setPen(cross)
             p.drawLine(4, 4, 17, 17)
             p.drawLine(17, 4, 4, 17)
         p.end()
@@ -89,10 +126,11 @@ class _PreviewContainer(QWidget):
     """Dark-background container that mimics the overlay window appearance."""
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001
+        border = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY))
+        border.setAlpha(40)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        cr, cg, cb = ACCENT_CYAN_RGB
-        p.setPen(QColor(cr, cg, cb, 40))
+        p.setPen(border)
         p.setBrush(QColor(6, 12, 28, 255))
         p.drawRoundedRect(0, 0, self.width(), self.height(), 6, 6)
         p.end()
@@ -107,7 +145,6 @@ class TimerPage(QWidget):
         super().__init__(parent)
         self.setObjectName("PageWrapper")
         self._svc = registry.get(ISettingsService)
-        self._timer_rows: list[tuple[ToggleSwitch, TimerDefinition, ThemedComboBox]] = []
         self._preset_rows: list[tuple[str, _ColorSwatch, _ColorSwatch, TimerPreviewBar, QWidget]] = []
         self._preview_bars: list[TimerBarWidget] = []
         self._build_ui()
@@ -152,43 +189,28 @@ class TimerPage(QWidget):
         self._tabs = QTabWidget()
         self._tabs.setObjectName("PageTabs")
         self._tabs.addTab(self._build_triggers_tab(), "Triggers")
+        self._tabs.addTab(self._build_default_triggers_tab(), "Default Triggers")
         self._tabs.addTab(self._build_customization_tab(), "Customization")
         outer.addWidget(self._tabs)
 
     def _build_triggers_tab(self) -> QScrollArea:
         scroll, vl = self._make_tab_scroll()
 
-        # ── My Timers ─────────────────────────────────────────────────────────
-        timers_card = SettingsCard("My Timers", "Personal timers to track during your session.")
+        action_row = QHBoxLayout()
+        add_timer_btn = ThemedButton("Add Timer", ThemedButton.VARIANT_SECONDARY)
+        add_timer_btn.clicked.connect(self._open_add_dialog)
+        add_cat_btn = ThemedButton("Add Category", ThemedButton.VARIANT_GHOST)
+        add_cat_btn.clicked.connect(self._add_category)
+        action_row.addWidget(add_timer_btn)
+        action_row.addWidget(add_cat_btn)
+        action_row.addStretch()
+        vl.addLayout(action_row)
 
-        add_row = QHBoxLayout()
-        self._name_input = QLineEdit()
-        self._name_input.setPlaceholderText("Timer name")
-        self._name_input.setFixedWidth(160)
-        self._min_spin = QSpinBox()
-        self._min_spin.setRange(0, 99)
-        self._min_spin.setSuffix(" min")
-        self._min_spin.setFixedWidth(72)
-        self._sec_spin = QSpinBox()
-        self._sec_spin.setRange(0, 59)
-        self._sec_spin.setSuffix(" sec")
-        self._sec_spin.setFixedWidth(72)
-        add_btn = ThemedButton("Add", ThemedButton.VARIANT_SECONDARY)
-        add_btn.clicked.connect(self._add_timer)
-        add_row.addWidget(self._name_input)
-        add_row.addWidget(self._min_spin)
-        add_row.addWidget(self._sec_spin)
-        add_row.addWidget(add_btn)
-        add_row.addStretch()
-        timers_card.add_layout(add_row)
-
-        self._timer_list = QWidget()
-        self._timer_list_layout = QVBoxLayout(self._timer_list)
-        self._timer_list_layout.setContentsMargins(0, 0, 0, 0)
-        self._timer_list_layout.setSpacing(4)
-        timers_card.add_widget(self._timer_list)
-
-        vl.addWidget(timers_card)
+        self._timer_tree = TimerTreeWidget()
+        self._timer_tree.setMinimumHeight(200)
+        self._timer_tree.timer_edit_requested.connect(self._open_edit_dialog)
+        self._timer_tree.add_timer_requested.connect(self._open_add_dialog_for)
+        vl.addWidget(self._timer_tree, stretch=1)
 
         save_row = QHBoxLayout()
         save_btn = ThemedButton("Save Changes", ThemedButton.VARIANT_PRIMARY)
@@ -197,7 +219,21 @@ class TimerPage(QWidget):
         save_row.addStretch()
         vl.addLayout(save_row)
 
-        vl.addStretch()
+        return scroll
+
+    def _build_default_triggers_tab(self) -> QScrollArea:
+        scroll, vl = self._make_tab_scroll()
+
+        hint = QLabel("Enable or disable individual default triggers. Changes save automatically.")
+        hint.setObjectName("PageSubtitle")
+        hint.setWordWrap(True)
+        vl.addWidget(hint)
+
+        self._default_tree = TimerTreeWidget(readonly=True)
+        self._default_tree.setMinimumHeight(200)
+        self._default_tree.item_toggled.connect(self._on_default_toggled)
+        vl.addWidget(self._default_tree, stretch=1)
+
         return scroll
 
     def _build_customization_tab(self) -> QScrollArea:
@@ -357,7 +393,6 @@ class TimerPage(QWidget):
         self._preset_name_input.clear()
         self._preset_bar_swatch.set_color("")
         self._preset_bg_swatch.set_color("")
-        self._rebuild_preset_combos()
 
     def _add_preset_row(self, preset: TimerColorPreset) -> None:
         row = QHBoxLayout()
@@ -409,80 +444,72 @@ class TimerPage(QWidget):
         self._preset_rows = [
             r for r in self._preset_rows if not (r[0] == name and r[4] is row_widget)
         ]
-        self._rebuild_preset_combos()
 
-    def _rebuild_preset_combos(self) -> None:
-        names = [r[0] for r in self._preset_rows]
-        for _, _d, combo in self._timer_rows:
-            current = combo.currentData()
-            combo.blockSignals(True)
-            combo.clear()
-            for n in names:
-                combo.addItem(n, n)
-            idx = combo.findData(current)
-            combo.setCurrentIndex(max(0, idx))
-            combo.blockSignals(False)
+    # ── Timer tree management ─────────────────────────────────────────────────
 
-    # ── Timer list management ─────────────────────────────────────────────────
+    def _preset_names(self) -> list[str]:
+        return [r[0] for r in self._preset_rows]
 
-    def _add_timer_row(self, definition: TimerDefinition) -> None:
-        row = QHBoxLayout()
-        row.setSpacing(8)
+    def _open_add_dialog(self) -> None:
+        from ui.trigger_editor import TriggerEditorDialog
+        dlg = TriggerEditorDialog(other_trigger_names=self._all_trigger_names(), parent=self)
+        parent_item = self._timer_tree.current_category()
 
-        toggle = ToggleSwitch(checked=definition.enabled)
+        def _on_save(trigger) -> None:  # noqa: ANN001
+            defn = _trigger_to_defn(trigger)
+            self._timer_tree.add_timer(defn, parent_item)
 
-        name_lbl = QLabel(definition.name)
-        name_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        dlg.trigger_saved.connect(_on_save)
+        dlg.exec()
 
-        mins = definition.duration_secs // 60
-        secs = definition.duration_secs % 60
-        dur_lbl = QLabel(f"{mins}:{secs:02d}")
-        dur_lbl.setFixedWidth(40)
-        dur_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    def _open_add_dialog_for(self, parent_item: Optional[QTreeWidgetItem]) -> None:
+        from ui.trigger_editor import TriggerEditorDialog
+        dlg = TriggerEditorDialog(other_trigger_names=self._all_trigger_names(), parent=self)
 
-        preset_combo = ThemedComboBox()
-        preset_combo.setFixedWidth(100)
-        for r in self._preset_rows:
-            preset_combo.addItem(r[0], r[0])
-        idx = preset_combo.findData(definition.preset_name)
-        preset_combo.setCurrentIndex(max(0, idx))
+        def _on_save(trigger) -> None:  # noqa: ANN001
+            defn = _trigger_to_defn(trigger)
+            self._timer_tree.add_timer(defn, parent_item)
 
-        del_btn = ThemedButton("×", ThemedButton.VARIANT_GHOST)
-        del_btn.setFixedWidth(28)
+        dlg.trigger_saved.connect(_on_save)
+        dlg.exec()
 
-        row.addWidget(toggle)
-        row.addWidget(name_lbl)
-        row.addWidget(dur_lbl)
-        row.addWidget(preset_combo)
-        row.addWidget(del_btn)
-
-        row_widget = QWidget()
-        row_widget.setLayout(row)
-        self._timer_list_layout.addWidget(row_widget)
-        self._timer_rows.append((toggle, definition, preset_combo))
-
-        del_btn.clicked.connect(lambda: self._remove_timer_row(row_widget, toggle))
-
-    def _add_timer(self) -> None:
-        name = self._name_input.text().strip()
-        if not name:
+    def _open_edit_dialog(self, item: QTreeWidgetItem) -> None:
+        from ui.trigger_editor import TriggerEditorDialog
+        defn: Optional[TimerDefinition] = item.data(0, Qt.ItemDataRole.UserRole)
+        if defn is None:
             return
-        mins = self._min_spin.value()
-        secs = self._sec_spin.value()
-        duration = mins * 60 + secs
-        if duration <= 0:
-            return
-        definition = TimerDefinition(name=name, duration_secs=duration, enabled=True)
-        self._add_timer_row(definition)
-        self._name_input.clear()
-        self._min_spin.setValue(0)
-        self._sec_spin.setValue(0)
+        trigger = _defn_to_trigger(defn)
+        dlg = TriggerEditorDialog(
+            trigger=trigger,
+            other_trigger_names=self._all_trigger_names(),
+            parent=self,
+        )
 
-    def _remove_timer_row(self, row_widget: QWidget, toggle: ToggleSwitch) -> None:
-        row_widget.hide()
-        self._timer_list_layout.removeWidget(row_widget)
-        row_widget.deleteLater()
-        self._timer_rows = [(t, d, c) for t, d, c in self._timer_rows if t is not toggle]
+        def _on_save(t) -> None:  # noqa: ANN001
+            updated = _trigger_to_defn(t, preset_name=defn.preset_name)
+            defn.name = updated.name
+            defn.duration_secs = updated.duration_secs
+            defn.enabled = updated.enabled
+            defn.preset_name = updated.preset_name
+            defn.trigger_name = updated.trigger_name
+            defn.search_text = updated.search_text
+            defn.use_regex = updated.use_regex
+            self._timer_tree.refresh_timer_item(item)
+
+        dlg.trigger_saved.connect(_on_save)
+        dlg.exec()
+
+    def _all_trigger_names(self) -> list[str]:
+        return self._timer_tree.all_timer_names()
+
+    def _add_category(self) -> None:
+        name, ok = QInputDialog.getText(self, "New Category", "Category name:")
+        if ok and name.strip():
+            parent = self._timer_tree.current_category()
+            cat = self._timer_tree.add_category(name.strip(), parent)
+            if parent is not None:
+                parent.setExpanded(True)
+            self._timer_tree.setCurrentItem(cat)
 
     # ── Preview ───────────────────────────────────────────────────────────────
 
@@ -500,6 +527,21 @@ class TimerPage(QWidget):
         for bar in self._preview_bars:
             if bar.is_expired:
                 bar.reset()
+
+    # ── Default triggers ──────────────────────────────────────────────────────
+
+    def _load_default_triggers(self) -> None:
+        path = get_game_data_file("default_timers.json")
+        try:
+            tree_data: list[dict] = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            tree_data = []
+        self._default_tree.load_tree(tree_data)
+        self._default_tree.apply_overrides(self._svc.settings.timer.default_timer_overrides)
+
+    def _on_default_toggled(self, name: str, enabled: bool) -> None:
+        self._svc.settings.timer.default_timer_overrides[name] = enabled
+        self._svc.save()
 
     # ── Load / Save ───────────────────────────────────────────────────────────
 
@@ -522,9 +564,8 @@ class TimerPage(QWidget):
         for d in presets_data:
             self._add_preset_row(TimerColorPreset.from_dict(d))
 
-        for d in ts.timers:
-            self._add_timer_row(TimerDefinition.from_dict(d))
-
+        self._timer_tree.load_tree(ts.timers)
+        self._load_default_triggers()
         self._refresh_preview()
 
     def _save(self) -> None:
@@ -541,15 +582,7 @@ class TimerPage(QWidget):
             for r in self._preset_rows
         ]
 
-        ts.timers = [
-            TimerDefinition(
-                name=d.name,
-                duration_secs=d.duration_secs,
-                enabled=t.is_checked(),
-                preset_name=combo.currentData() or "",
-            ).to_dict()
-            for t, d, combo in self._timer_rows
-        ]
+        ts.timers = self._timer_tree.to_tree()
 
         self._svc.save()
         self.settings_changed.emit(ts)

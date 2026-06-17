@@ -86,13 +86,20 @@ class TimerDefinition:
     duration_secs: int
     enabled: bool = True
     preset_name: str = "Default"
+    trigger_name: str = ""
+    search_text: str = ""
+    use_regex: bool = False
 
     def to_dict(self) -> dict:
         return {
+            "type": "timer",
             "name": self.name,
             "duration_secs": self.duration_secs,
             "enabled": self.enabled,
             "preset_name": self.preset_name,
+            "trigger_name": self.trigger_name,
+            "search_text": self.search_text,
+            "use_regex": self.use_regex,
         }
 
     @staticmethod
@@ -102,4 +109,7 @@ class TimerDefinition:
             duration_secs=int(d["duration_secs"]),
             enabled=bool(d.get("enabled", True)),
             preset_name=d.get("preset_name", "Default"),
+            trigger_name=d.get("trigger_name", ""),
+            search_text=d.get("search_text", ""),
+            use_regex=bool(d.get("use_regex", False)),
         )

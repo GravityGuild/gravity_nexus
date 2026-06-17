@@ -23,7 +23,7 @@ from typing import Optional
 
 from PySide6.QtWidgets import QLabel, QWidget
 
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
 
 
 class ThemedLabel(QLabel):

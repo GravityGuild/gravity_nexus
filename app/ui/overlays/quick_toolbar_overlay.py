@@ -35,7 +35,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from theme.colors import ACCENT_CYAN_RGB, NAVY_BG_RGB, TEXT_PRIMARY_RGB
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.widgets import icon_pixmap, AppIcon
 from ui.widgets.themed_button import ThemedButton
 
@@ -83,21 +84,27 @@ class _ToolbarFrame(QWidget):
         self.update()
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
+        tm = ThemeManager.instance()
+        op = self._bg_opacity
+
+        def _qc(role: ColorRole, alpha: int = 255) -> QColor:
+            c = QColor(tm.get_color(role))
+            c.setAlpha(alpha)
+            return c
+
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        op = self._bg_opacity
-        cr, cg, cb = ACCENT_CYAN_RGB
 
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(self.rect()), 8, 8)
         p.setClipPath(clip)
 
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(*NAVY_BG_RGB, int(255 * op)))
+        p.setBrush(_qc(ColorRole.BG_1, int(255 * op)))
         p.drawRect(self.rect())
 
         p.setClipping(False)
-        p.setPen(QPen(QColor(cr, cg, cb, int(70 * op)), 1))
+        p.setPen(QPen(_qc(ColorRole.ACCENT_PRIMARY, int(70 * op)), 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
 
@@ -146,17 +153,21 @@ class _TooltipPopup(QWidget):
     """Borderless popup painted to match the toolbar frame style."""
 
     def paintEvent(self, _event) -> None:
+        tm = ThemeManager.instance()
+        bg = QColor(tm.get_color(ColorRole.BG_1))
+        bg.setAlpha(240)
+        border = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
+        border.setAlpha(80)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        cr, cg, cb = ACCENT_CYAN_RGB
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(self.rect()), 6, 6)
         p.setClipPath(clip)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(*NAVY_BG_RGB, 240))
+        p.setBrush(bg)
         p.drawRect(self.rect())
         p.setClipping(False)
-        p.setPen(QPen(QColor(cr, cg, cb, 80), 1))
+        p.setPen(QPen(border, 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         p.end()
@@ -206,9 +217,8 @@ class _ScaledTooltip(QObject):
         popup.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
         lbl = QLabel(text)
-        tr, tg, tb = TEXT_PRIMARY_RGB
         pal = lbl.palette()
-        pal.setColor(QPalette.ColorRole.WindowText, QColor(tr, tg, tb))
+        pal.setColor(QPalette.ColorRole.WindowText, QColor(ThemeManager.instance().get_color(ColorRole.TEXT_PRIMARY)))
         lbl.setPalette(pal)
         f = lbl.font()
         f.setPixelSize(self._font_px)

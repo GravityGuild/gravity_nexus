@@ -16,13 +16,8 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from theme.colors import (
-    ACCENT_CYAN_RGB,
-    CARD_BG_RGB,
-    DEEP_BLUE_RGB,
-    SUCCESS_RGB,
-    TEXT_SECONDARY_RGB,
-)
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 
 _TRACK_W = 46
 _TRACK_H = 24
@@ -95,16 +90,18 @@ class ToggleSwitch(QWidget):
         rx = rect.height() / 2
 
         # ── Track ──────────────────────────────────────────────────────────────
-        off_track = QColor(*DEEP_BLUE_RGB)
-        off_track.setAlpha(220)
-        on_r = int(ACCENT_CYAN_RGB[0] * t + DEEP_BLUE_RGB[0] * (1 - t))
-        on_g = int(ACCENT_CYAN_RGB[1] * t + DEEP_BLUE_RGB[1] * (1 - t))
-        on_b = int(ACCENT_CYAN_RGB[2] * t + DEEP_BLUE_RGB[2] * (1 - t))
+        tm = ThemeManager.instance()
+        ac = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
+        bg = QColor(tm.get_color(ColorRole.BG_2))
+        on_r = int(ac.red() * t + bg.red() * (1 - t))
+        on_g = int(ac.green() * t + bg.green() * (1 - t))
+        on_b = int(ac.blue() * t + bg.blue() * (1 - t))
         track_color = QColor(on_r, on_g, on_b, 200)
 
         painter.setBrush(track_color)
         border_alpha = int(60 + 120 * t)
-        painter.setPen(QPen(QColor(*ACCENT_CYAN_RGB, border_alpha), 1))
+        ac.setAlpha(border_alpha)
+        painter.setPen(QPen(ac, 1))
         painter.drawRoundedRect(rect, rx, rx)
 
         # ── Thumb ──────────────────────────────────────────────────────────────

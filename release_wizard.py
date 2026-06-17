@@ -21,9 +21,21 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
+
+# Windows may prefer unreachable IPv6 addresses; force IPv4.
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_only_getaddrinfo(host, port, family=socket.AF_UNSPEC, type=0, proto=0, flags=0):
+    del family
+    return _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+socket.getaddrinfo = _ipv4_only_getaddrinfo
+
 
 try:
     import questionary

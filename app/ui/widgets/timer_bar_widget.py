@@ -14,18 +14,20 @@ from PySide6.QtWidgets import (
 )
 
 from models.timer_model import TimerData, TimerState
-from theme.colors import ACCENT_CYAN_RGB
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
+from theme.theme_manager import ThemeManager
 from ui.widgets.themed_label import ThemedLabel
 
 TIMER_MIME_TYPE = "application/x-gravity-nexus-timer"
 _DRAG_THRESHOLD = 10
 
-# Text colors as QColor constants (bypasses QSS so they work in translucent windows)
-_COLOR_TEXT = QColor(0, 0, 0, 255)
-_COLOR_MUTED = QColor(80, 80, 85, 200)
-_COLOR_ERROR = QColor(200, 40, 40, 255)
-_COLOR_OUTLINE = QColor(255, 255, 255, 190)
+# Text colors as QColor constants (bypasses QSS so they work in translucent windows).
+# Light text + dark outline so they're readable on both the dark bar trough and the
+# accent-coloured fill — mirrors TEXT_PRIMARY / BG_BASE / ERROR defaults.
+_COLOR_TEXT = QColor(242, 246, 252, 255)   # near-white  (TEXT_PRIMARY default)
+_COLOR_MUTED = QColor(162, 178, 210, 190)  # soft blue-grey (TEXT_MUTED default)
+_COLOR_ERROR = QColor(255, 107, 107, 255)  # error red (ERROR default)
+_COLOR_OUTLINE = QColor(3, 6, 15, 200)     # near-black (BG_BASE default)
 
 
 class _DragHandle(QWidget):
@@ -36,10 +38,11 @@ class _DragHandle(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
 
     def paintEvent(self, _event) -> None:  # noqa: ANN001
+        accent = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY))
+        accent.setAlpha(120)
         p = QPainter(self)
-        r, g, b = ACCENT_CYAN_RGB
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(r, g, b, 120))
+        p.setBrush(accent)
         mid = self.height() // 2
         for dy in (-5, 0, 5):
             p.drawEllipse(3, mid + dy - 2, 3, 3)
@@ -128,8 +131,11 @@ class _TimerProgressBar(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         # Background
-        bg = self._custom_bg_color if self._custom_bg_color else QColor(240, 255, 255, 255)
-        p.setPen(QColor(52, 56, 65, 255))
+        tm = ThemeManager.instance()
+        bg = self._custom_bg_color or QColor(tm.get_color(ColorRole.BG_2))
+        border = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
+        border.setAlpha(80)
+        p.setPen(border)
         p.setBrush(bg)
         p.drawRoundedRect(0, 0, w, h, r, r)
 
@@ -143,8 +149,9 @@ class _TimerProgressBar(QWidget):
                 c1 = QColor(bc.red(), bc.green(), bc.blue(), 180)
                 c2 = QColor(bc.red(), bc.green(), bc.blue(), 240)
             else:
-                cr, cg, cb = ACCENT_CYAN_RGB
-                c1, c2 = QColor(cr, cg, cb, 180), QColor(cr, cg, cb, 240)
+                accent = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY))
+                c1 = QColor(accent.red(), accent.green(), accent.blue(), 180)
+                c2 = QColor(accent.red(), accent.green(), accent.blue(), 240)
             grad = QLinearGradient(0.0, 0.0, float(fill_w), 0.0)
             grad.setColorAt(0.0, c1)
             grad.setColorAt(1.0, c2)

@@ -16,7 +16,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
+from theme.theme_manager import ThemeManager
 from ui.widgets.themed_label import ThemedLabel
 
 
@@ -46,15 +47,19 @@ class _SpinnerArc(QWidget):
         margin = pen_w / 2 + 1.0
         rect = QRectF(margin, margin, size - 2 * margin, size - 2 * margin)
 
+        accent = QColor(ThemeManager.instance().get_color(ColorRole.ACCENT_PRIMARY))
+
         # Dim background ring
-        bg_pen = QPen(QColor(87, 199, 255, 28))
+        accent.setAlpha(28)
+        bg_pen = QPen(accent)
         bg_pen.setWidth(pen_w)
         bg_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(bg_pen)
         painter.drawEllipse(rect)
 
         # Bright animated arc
-        arc_pen = QPen(QColor(87, 199, 255, 220))
+        accent.setAlpha(220)
+        arc_pen = QPen(accent)
         arc_pen.setWidth(pen_w)
         arc_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(arc_pen)
@@ -77,20 +82,25 @@ class _CardWidget(QWidget):
         path = QPainterPath()
         path.addRoundedRect(rect, 12, 12)
 
-        # Gradient matching the app's #AppContent
+        tm = ThemeManager.instance()
+        bg_raised = QColor(tm.get_color(ColorRole.BG_2))
+        bg_base = QColor(tm.get_color(ColorRole.BG_1))
+        accent = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY))
+        accent.setAlpha(30)
+
         gradient = QLinearGradient(
             rect.x(),
             rect.y(),
             rect.x() + rect.width() * 0.4,
             rect.y() + rect.height(),
         )
-        gradient.setColorAt(0.00, QColor(0x0B, 0x17, 0x30))
-        gradient.setColorAt(0.45, QColor(0x08, 0x11, 0x20))
-        gradient.setColorAt(1.00, QColor(0x0B, 0x17, 0x30))
+        gradient.setColorAt(0.00, bg_raised)
+        gradient.setColorAt(0.45, bg_base)
+        gradient.setColorAt(1.00, bg_raised)
 
         painter.fillPath(path, QBrush(gradient))
 
-        painter.setPen(QPen(QColor(87, 199, 255, 30), 1.0))
+        painter.setPen(QPen(accent, 1.0))
         painter.drawPath(path)
 
 
@@ -168,7 +178,7 @@ class LoadingSpinner(QWidget):
             "GRAVITY NEXUS",
             font_size=FontSize.LARGE,
             font_role=FontRole.DISPLAY,
-            color_role=ColorRole.ACCENT_ALT,
+            color_role=ColorRole.ACCENT_SECONDARY,
         )
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         card_layout.addWidget(title)

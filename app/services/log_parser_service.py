@@ -56,6 +56,7 @@ Usage
 """
 from __future__ import annotations
 
+import dataclasses
 import logging
 import os
 import re
@@ -77,6 +78,8 @@ from services.matchers.dbg.zone_dbg_matcher import ZoneDbgMatcher
 from services.matchers.guild_chat_matcher import GuildChatMatcher
 from services.matchers.raid_log_matcher import RaidLogMatcher
 from services.matchers.who_list_matcher import WhoListMatcher
+from services.game_data_loader import load_item_data
+from services.matchers.item_link_extractor import ItemLinkExtractor
 from services.matchers.zone_matcher import ZoneMatcher
 
 log = logging.getLogger(__name__)
@@ -313,6 +316,9 @@ class LogParserService(QObject):
             m for m in self._matchers if m.MATCHER_KEY
         ]
 
+        self._item_link_extractor = ItemLinkExtractor()
+        self._item_link_extractor.update_known_items(load_item_data())
+
         # Directory monitor — runs on the main thread, cheap stat() checks only
         self._dir_monitor = QTimer(self)
         self._dir_monitor.setInterval(self._MONITOR_INTERVAL_MS)
@@ -531,9 +537,22 @@ class LogParserService(QObject):
             self._switch_to_file(active)
             return  # _switch_to_file resets _dgb_offline_emitted
 
+    def update_known_items(self, items: dict[str, str]) -> None:
+        """Update the item data used by item-link pre-parsing."""
+        self._item_link_extractor.update_known_items(items)
+
     def _dispatch(self, event: LogEvent) -> None:
         """Emit *event* to all matchers subscribed to its source."""
         self.line_parsed.emit(event)
+
+        needs_links = any(
+            m.enabled and m.NEEDS_ITEM_LINKS and event.source in m.SOURCES
+            for m in self._matchers
+        )
+        if needs_links:
+            extracted = self._item_link_extractor.extract(event.message)
+            event = dataclasses.replace(event, linked_items=extracted)
+
         for matcher in self._matchers:
             if not matcher.enabled:
                 continue

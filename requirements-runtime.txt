@@ -4,6 +4,6 @@ websockets>=12.0
 keyring>=24.0.0
 PyJWT>=2.8.0
 python-dotenv>=1.0.0
-requests
 psutil>=5.9.0
 win11toast>=0.35
+pyahocorasick>=2.0.0

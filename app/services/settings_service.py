@@ -173,6 +173,12 @@ class SettingsService:
                 s.timer.color_presets = json.loads(presets_raw)
             except Exception:
                 pass
+        overrides_raw = q.value("default_timer_overrides")
+        if overrides_raw:
+            try:
+                s.timer.default_timer_overrides = json.loads(overrides_raw)
+            except Exception:
+                pass
         q.endGroup()
 
         # Who Lookup
@@ -283,8 +289,9 @@ class SettingsService:
         q.setValue("bar_height",     s.timer.bar_height)
         q.setValue("bar_spacing",    s.timer.bar_spacing)
         q.setValue("bar_font_size",  s.timer.bar_font_size)
-        q.setValue("timers",         json.dumps(s.timer.timers))
-        q.setValue("color_presets",  json.dumps(s.timer.color_presets))
+        q.setValue("timers",                   json.dumps(s.timer.timers))
+        q.setValue("color_presets",            json.dumps(s.timer.color_presets))
+        q.setValue("default_timer_overrides",  json.dumps(s.timer.default_timer_overrides))
         q.endGroup()
 
         q.beginGroup("who_lookup")
