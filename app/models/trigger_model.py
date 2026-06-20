@@ -18,6 +18,7 @@ class PrimaryEvent:
     spell_name: str = ""
     target: str = "current_target"
     text_pattern: str = ""
+    use_regex: bool = False
 
     def to_dict(self) -> dict:
         return {
@@ -25,6 +26,7 @@ class PrimaryEvent:
             "spell_name": self.spell_name,
             "target": self.target,
             "text_pattern": self.text_pattern,
+            "use_regex": self.use_regex,
         }
 
     @staticmethod
@@ -34,6 +36,7 @@ class PrimaryEvent:
             spell_name=d.get("spell_name", ""),
             target=d.get("target", "current_target"),
             text_pattern=d.get("text_pattern", ""),
+            use_regex=d.get("use_regex", False),
         )
 
 

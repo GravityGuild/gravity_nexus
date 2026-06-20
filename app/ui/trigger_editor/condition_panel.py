@@ -6,12 +6,14 @@ from typing import Optional
 
 from PySide6.QtCore import Qt, QSize, QTimer, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
@@ -186,6 +188,12 @@ class ConditionPanel(QWidget):
         self._text_pattern_edit.textChanged.connect(self._summary_timer.start)
         evt_card_layout.addWidget(self._text_pattern_edit)
 
+        self._use_regex_check = QCheckBox("Use Regular Expressions")
+        self._use_regex_check.setChecked(False)
+        self._use_regex_check.setVisible(False)
+        self._use_regex_check.stateChanged.connect(self._summary_timer.start)
+        evt_card_layout.addWidget(self._use_regex_check)
+
         vl.addWidget(evt_card)
 
         # Also require section
@@ -201,14 +209,10 @@ class ConditionPanel(QWidget):
 
         add_row = QHBoxLayout()
         add_row.setSpacing(6)
-        add_btn = QPushButton("+ Condition")
-        add_btn.setObjectName("AddConditionBtn")
-        add_btn.clicked.connect(lambda: self._add_context_row())
-        within_btn = QPushButton("⧖ Within…")
-        within_btn.setObjectName("AddConditionBtn")
-        within_btn.clicked.connect(self._add_within_row)
-        add_row.addWidget(add_btn)
-        add_row.addWidget(within_btn)
+        self._add_condition_btn = QPushButton("+ Add Condition")
+        self._add_condition_btn.setObjectName("AddConditionBtn")
+        self._add_condition_btn.clicked.connect(self._show_add_condition_menu)
+        add_row.addWidget(self._add_condition_btn)
         add_row.addStretch()
         self._add_row_layout = add_row
         vl.addLayout(add_row)
@@ -317,9 +321,33 @@ class ConditionPanel(QWidget):
 
     # ── Condition rows ─────────────────────────────────────────────────────────
 
+    def _show_add_condition_menu(self) -> None:
+        menu = QMenu(self)
+        menu.addAction("Context", lambda: self._add_context_row())
+        menu.addAction("Trigger Fired", lambda: self._add_trigger_fired_row())
+        menu.addAction("Within Time", lambda: self._add_within_row())
+        pos = self._add_condition_btn.mapToGlobal(
+            self._add_condition_btn.rect().bottomLeft()
+        )
+        menu.exec(pos)
+
     def _add_context_row(self, operator: str = "AND", initial: Optional[ConditionRow] = None) -> ConditionRowWidget:
         row = ConditionRowWidget(
             condition_type="context",
+            operator=operator,  # type: ignore[arg-type]
+            other_trigger_names=self._other_triggers,
+            initial=initial,
+        )
+        row.changed.connect(self._summary_timer.start)
+        row.remove_requested.connect(lambda r=row: self._remove_row(r))
+        self._rows_layout.addWidget(row)
+        self._condition_rows.append(row)
+        self._summary_timer.start()
+        return row
+
+    def _add_trigger_fired_row(self, operator: str = "AND", initial: Optional[ConditionRow] = None) -> ConditionRowWidget:
+        row = ConditionRowWidget(
+            condition_type="trigger_fired",
             operator=operator,  # type: ignore[arg-type]
             other_trigger_names=self._other_triggers,
             initial=initial,
@@ -359,6 +387,7 @@ class ConditionPanel(QWidget):
         show_text = event_type == "text_match"
         self._spell_target_row.setVisible(show_spell)
         self._text_pattern_edit.setVisible(show_text)
+        self._use_regex_check.setVisible(show_text)
 
     def _insert_hint(self, text: str) -> None:
         cursor = self._expression_edit.textCursor()
@@ -371,7 +400,8 @@ class ConditionPanel(QWidget):
         etype: str = self._event_type_combo.currentData() or "spell_wears_off"
         if etype == "text_match":
             pattern = self._text_pattern_edit.text().strip()
-            return f'text matches "{pattern}"' if pattern else "text matches …"
+            suffix = " (regex)" if self._use_regex_check.isChecked() else ""
+            return f'text matches "{pattern}"{suffix}' if pattern else f"text matches …{suffix}"
         if etype == "item_linked":
             return "item is linked in chat"
         if etype == "tell_received":
@@ -412,12 +442,15 @@ class ConditionPanel(QWidget):
         tidx = next((i for i, (_, d) in enumerate(_TARGETS) if d == pe.target), 0)
         self._target_combo.setCurrentIndex(tidx)
         self._text_pattern_edit.setText(pe.text_pattern)
+        self._use_regex_check.setChecked(pe.use_regex)
         self._on_event_type_changed()
 
         # Condition rows
         for row_model in trigger.condition_rows:
             if row_model.condition_type == "within":
                 self._add_within_row(initial=row_model)
+            elif row_model.condition_type == "trigger_fired":
+                self._add_trigger_fired_row(operator=row_model.operator, initial=row_model)
             else:
                 self._add_context_row(operator=row_model.operator, initial=row_model)
 
@@ -429,10 +462,11 @@ class ConditionPanel(QWidget):
     def to_primary_event(self) -> PrimaryEvent:
         etype: str = self._event_type_combo.currentData() or "spell_wears_off"
         return PrimaryEvent(
-            event_type=etype,
+            event_type=etype,  # type: ignore[arg-type]
             spell_name=self._spell_combo.currentText().strip(),
             target=self._target_combo.currentData() or "current_target",
             text_pattern=self._text_pattern_edit.text().strip(),
+            use_regex=self._use_regex_check.isChecked(),
         )
 
     def to_condition_rows(self) -> list[ConditionRow]:
