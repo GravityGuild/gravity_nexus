@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
 from ui.widgets import ThemedButton, ThemedLabel, ThemedLineEdit
 
 if TYPE_CHECKING:

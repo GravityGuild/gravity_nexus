@@ -142,11 +142,41 @@ class SettingsService:
         q.beginGroup("toolbar")
         s.toolbar.enabled = self._get(q, "enabled", s.toolbar.enabled)
         s.toolbar.collapsed = self._get(q, "collapsed", s.toolbar.collapsed)
-        s.toolbar.orientation = self._get(q, "orientation", s.toolbar.orientation)
+        s.toolbar.locked = self._get(q, "locked", s.toolbar.locked)
+        raw_orientation = self._get(q, "orientation", s.toolbar.orientation)
+        s.toolbar.orientation = "right" if raw_orientation in ("horizontal", "right") else "left"
+        s.toolbar.scale = float(self._get(q, "scale", s.toolbar.scale))
         keys_raw = q.value("button_keys")
         if keys_raw:
             try:
                 s.toolbar.button_keys = json.loads(keys_raw)
+            except Exception:
+                pass
+        q.endGroup()
+
+        # Timer
+        q.beginGroup("timer")
+        s.timer.label_position = self._get(q, "label_position", s.timer.label_position)
+        s.timer.time_position  = self._get(q, "time_position",  s.timer.time_position)
+        s.timer.bar_height     = int(self._get(q, "bar_height",  s.timer.bar_height))
+        s.timer.bar_spacing    = int(self._get(q, "bar_spacing", s.timer.bar_spacing))
+        s.timer.bar_font_size  = int(self._get(q, "bar_font_size", s.timer.bar_font_size))
+        timers_raw = q.value("timers")
+        if timers_raw:
+            try:
+                s.timer.timers = json.loads(timers_raw)
+            except Exception:
+                pass
+        presets_raw = q.value("color_presets")
+        if presets_raw:
+            try:
+                s.timer.color_presets = json.loads(presets_raw)
+            except Exception:
+                pass
+        overrides_raw = q.value("default_timer_overrides")
+        if overrides_raw:
+            try:
+                s.timer.default_timer_overrides = json.loads(overrides_raw)
             except Exception:
                 pass
         q.endGroup()
@@ -247,8 +277,21 @@ class SettingsService:
         q.beginGroup("toolbar")
         q.setValue("enabled", s.toolbar.enabled)
         q.setValue("collapsed", s.toolbar.collapsed)
+        q.setValue("locked", s.toolbar.locked)
         q.setValue("orientation", s.toolbar.orientation)
+        q.setValue("scale", s.toolbar.scale)
         q.setValue("button_keys", json.dumps(s.toolbar.button_keys))
+        q.endGroup()
+
+        q.beginGroup("timer")
+        q.setValue("label_position", s.timer.label_position)
+        q.setValue("time_position",  s.timer.time_position)
+        q.setValue("bar_height",     s.timer.bar_height)
+        q.setValue("bar_spacing",    s.timer.bar_spacing)
+        q.setValue("bar_font_size",  s.timer.bar_font_size)
+        q.setValue("timers",                   json.dumps(s.timer.timers))
+        q.setValue("color_presets",            json.dumps(s.timer.color_presets))
+        q.setValue("default_timer_overrides",  json.dumps(s.timer.default_timer_overrides))
         q.endGroup()
 
         q.beginGroup("who_lookup")

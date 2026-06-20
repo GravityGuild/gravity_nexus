@@ -18,7 +18,8 @@ from core.registry import registry
 from feature_flags import feature_enabled
 from services.protocols import ISettingsService
 from services.mock_data_provider import MockDataProvider
-from theme.colors import ERROR, SUCCESS
+from theme.theme_spec import ColorRole
+from theme.theme_manager import ThemeManager
 from ui.cards.settings_card import SettingsCard
 from ui.overlays.overlay_config import OVERLAY_CONFIGS
 from ui.widgets.icon_label import AppIcon, icon_pixmap, inline_icon_html
@@ -103,7 +104,7 @@ class OverlaysPage(QWidget):
         vl.addSpacing(4)
 
         # ── Position Overlays button ──────────────────────────────────────────
-        _check_icon = inline_icon_html(AppIcon.CHECK_BOLD, size=13, color=SUCCESS)
+        _check_icon = inline_icon_html(AppIcon.CHECK_BOLD, size=13, color=ThemeManager.instance().get_color(ColorRole.SUCCESS))
         position_card = SettingsCard(
             "Overlay Positioning",
             f"Show overlay windows as draggable placeholders so you can move and resize them."
@@ -118,7 +119,7 @@ class OverlaysPage(QWidget):
         self._position_btn.clicked.connect(self._toggle_positioning)
 
         self._cancel_position_btn = ThemedButton("Cancel", ThemedButton.VARIANT_GHOST)
-        self._cancel_position_btn.setIcon(QIcon(icon_pixmap(AppIcon.CLOSE, size=ThemedButton.ICON_SIZE, color=ERROR)))
+        self._cancel_position_btn.setIcon(QIcon(icon_pixmap(AppIcon.CLOSE, size=ThemedButton.ICON_SIZE, color=ThemeManager.instance().get_color(ColorRole.ERROR))))
         self._cancel_position_btn.clicked.connect(self._cancel_positioning)
         self._cancel_position_btn.setVisible(False)
 
@@ -138,13 +139,13 @@ class OverlaysPage(QWidget):
             label_btn.clicked.connect(lambda checked=False, k=cfg.key: self._open_single_overlay(k))
 
             save_btn = ThemedButton(cfg.label, ThemedButton.VARIANT_PRIMARY)
-            save_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=ThemedButton.ICON_SIZE, color=SUCCESS)))
+            save_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=ThemedButton.ICON_SIZE, color=ThemeManager.instance().get_color(ColorRole.SUCCESS))))
             save_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
             save_btn.clicked.connect(lambda checked=False, k=cfg.key: self._save_single_overlay(k))
             save_btn.setVisible(False)
 
             cancel_btn = ThemedButton("Cancel", ThemedButton.VARIANT_GHOST)
-            cancel_btn.setIcon(QIcon(icon_pixmap(AppIcon.CLOSE, size=ThemedButton.ICON_SIZE, color=ERROR)))
+            cancel_btn.setIcon(QIcon(icon_pixmap(AppIcon.CLOSE, size=ThemedButton.ICON_SIZE, color=ThemeManager.instance().get_color(ColorRole.ERROR))))
             cancel_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
             cancel_btn.clicked.connect(lambda checked=False, k=cfg.key: self._cancel_single_overlay(k))
             cancel_btn.setVisible(False)
@@ -248,7 +249,7 @@ class OverlaysPage(QWidget):
         """Enter or exit overlay positioning mode."""
         self._positioning_active = not self._positioning_active
         if self._positioning_active:
-            self._position_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=ThemedButton.ICON_SIZE, color=SUCCESS)))
+            self._position_btn.setIcon(QIcon(icon_pixmap(AppIcon.CHECK_BOLD, size=ThemedButton.ICON_SIZE, color=ThemeManager.instance().get_color(ColorRole.SUCCESS))))
             self._position_btn.setIconSize(QSize(ThemedButton.ICON_SIZE, ThemedButton.ICON_SIZE))
             self._position_btn.setText("Save Positions")
             self._position_btn.setProperty("variant", ThemedButton.VARIANT_PRIMARY)

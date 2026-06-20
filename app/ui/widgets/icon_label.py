@@ -17,16 +17,16 @@ Provides
 Quick examples::
 
     from ui.widgets.icon_label import AppIcon, IconLabel, icon_pixmap
-    from theme.colors import ACCENT_CYAN_RGB, ERROR_RGB
+    from theme.colors import ACCENT_PRIMARY_RGB, ERROR_RGB
 
     # Standalone pixmap (for use elsewhere — e.g. inside a QPainter)
-    px = icon_pixmap(AppIcon.BELL, size=20, color=ACCENT_CYAN_RGB)
+    px = icon_pixmap(AppIcon.BELL, size=20, color=ACCENT_PRIMARY_RGB)
 
     # Icon-only widget
     dot = IconLabel(AppIcon.INFORMATION, color="#57C7FF", size=14)
 
     # Icon + text
-    lbl = IconLabel(AppIcon.ROBOT, "Bot connected", color=ACCENT_CYAN_RGB, size=16)
+    lbl = IconLabel(AppIcon.ROBOT, "Bot connected", color=ACCENT_PRIMARY_RGB, size=16)
 
     # Change at runtime
     lbl.set_icon(AppIcon.BELL_OUTLINE)
@@ -70,16 +70,22 @@ class AppIcon(str, Enum):
     CHEVRON_RIGHT = "chevron-right.svg"
     CHEVRON_RIGHT_BOX_OUTLINE = "chevron-right-box-outline.svg"
     CHEVRON_UP_BOX_OUTLINE = "chevron-up-box-outline.svg"
+    CLOCK_OUTLINE = "clock-outline.svg"
     CLOSE = "close.svg"
     CLOSE_THICK = "close-thick.svg"
     CODE_BRACES = "code-braces.svg"
     CODE_GREATER_THAN = "code-greater-than.svg"
+    COG = "cog.svg"
+    COG_OUTLINE = "cog-outline.svg"
     CROSSHAIRS = "crosshairs.svg"
+    DOTS_GRID = "dots-grid.svg"
     HAMMER_WRENCH = "hammer-wrench.svg"
     HOME = "home.svg"
     HOME_CIRCLE_OUTLINE = "home-circle-outline.svg"
     INFORMATION = "information.svg"
     INFORMATION_OUTLINE = "information-outline.svg"
+    LOCK = "lock.svg"
+    LOCK_OPEN = "lock-open.svg"
     MONITOR = "monitor.svg"
     MONITOR_DASHBOARD = "monitor-dashboard.svg"
     PALETTE = "palette.svg"

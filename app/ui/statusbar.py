@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from ui.widgets.status_widgets import StatusIndicator
 from ui.widgets.themed_label import ThemedLabel
-from theme.spec import ColorRole, FontSize
+from theme.theme_spec import ColorRole, FontSize
 from _version import __version__
 
 _CHAR_STATE_MAP: dict[str, tuple[str, str]] = {
@@ -25,6 +25,7 @@ class StatusBar(QWidget):
         super().__init__(parent)
         self.setObjectName("StatusBar")
         self.setFixedHeight(28)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._build_ui()
 
     # ── UI ─────────────────────────────────────────────────────────────────────

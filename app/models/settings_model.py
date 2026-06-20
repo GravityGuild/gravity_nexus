@@ -60,7 +60,7 @@ class NotificationSettings:
 
 @dataclass
 class AppearanceSettings:
-    theme_name: str = "cosmic"
+    theme_name: str = "default"
     font_size: int = 16          # pt — matches _DEFAULT_FONT_PT in theme_manager
     use_orbitron_headings: bool = True
 
@@ -82,7 +82,9 @@ class ToolbarSettings:
 
     enabled: bool = True
     collapsed: bool = False
-    orientation: str = "horizontal"      # "horizontal" | "vertical"
+    locked: bool = True
+    orientation: str = "right"            # "right" | "left"
+    scale: float = 1.0                    # 0.5 – 2.0
     button_keys: list[str] = field(default_factory=lambda: ["placeholder"])
 
 
@@ -117,6 +119,20 @@ class DkpLookupSettings:
 
 
 @dataclass
+class TimerSettings:
+    """Settings for countdown timer overlays."""
+
+    label_position: str = "inside"    # "above" | "inside"
+    time_position: str = "outside"   # "outside" | "inside"
+    bar_height: int = 20             # px
+    bar_spacing: int = 1             # px
+    bar_font_size: int = 12           # pt
+    timers: list[dict] = field(default_factory=list)
+    color_presets: list[dict] = field(default_factory=list)
+    default_timer_overrides: dict[str, bool] = field(default_factory=dict)
+
+
+@dataclass
 class FeatureFlagsSettings:
     """Persisted on/off state for in-development feature flags."""
 
@@ -135,6 +151,7 @@ class AppSettings:
     appearance: AppearanceSettings = field(default_factory=AppearanceSettings)
     gravity_bot: GravityBotSettings = field(default_factory=GravityBotSettings)
     toolbar: ToolbarSettings = field(default_factory=ToolbarSettings)
+    timer: TimerSettings = field(default_factory=TimerSettings)
     who_lookup: WhoLookupSettings = field(default_factory=WhoLookupSettings)
     item_search: ItemSearchSettings = field(default_factory=ItemSearchSettings)
     dkp_lookup: DkpLookupSettings = field(default_factory=DkpLookupSettings)

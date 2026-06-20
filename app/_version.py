@@ -6,4 +6,4 @@ bumping the version only ever requires editing this one file.
 Version format: MAJOR.MINOR.PATCH  (PEP 440 / SemVer-compatible)
 """
 
-__version__ = "0.3.0-alpha.1"
+__version__ = "0.3.0"

@@ -13,10 +13,17 @@ from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from theme import FontSize, ColorRole
-from theme.colors import ACCENT_CYAN_RGB, CARD_ALT_RGB, NAVY_BG_RGB, TEXT_PRIMARY_RGB
+from theme.theme_manager import ThemeManager
 from ui.widgets import ThemedLabel, IconLabel, AppIcon
 from ui.widgets.icon_label import ColorInput
 from utils.platform_utils import set_window_click_through
+
+def _qc(role: ColorRole, alpha: int = 255) -> QColor:
+    """Return a QColor for the given ColorRole in the active theme, with optional alpha."""
+    c = QColor(ThemeManager.instance().get_color(role))
+    c.setAlpha(alpha)
+    return c
+
 
 # Minimum size the overlay may be shrunk to (pixels)
 _MIN_W = 120
@@ -57,7 +64,6 @@ class _OverlayFrame(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         op = self._bg_opacity
-        cr, cg, cb = ACCENT_CYAN_RGB
         h = (self._handle_bar.height() if self._handle_bar and self._handle_bar.height() > 0
              else self._FALLBACK_HANDLE_H)
 
@@ -68,22 +74,22 @@ class _OverlayFrame(QWidget):
 
         # Main background
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(*NAVY_BG_RGB, int(255 * op)))
+        p.setBrush(_qc(ColorRole.BG_4, int(255 * op)))
         p.drawRect(self.rect())
 
         # Handle bar tint
-        p.setBrush(QColor(*CARD_ALT_RGB, int(180 * op)))
+        p.setBrush(_qc(ColorRole.BG_2, int(180 * op)))
         p.drawRect(0, 0, self.width(), h)
 
         # Handle bar bottom separator
         p.setClipping(False)
-        p.setPen(QPen(QColor(cr, cg, cb, int(40 * op)), 1))
+        p.setPen(QPen(_qc(ColorRole.ACCENT_PRIMARY, int(30 * op)), 1))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawLine(0, h, self.width(), h)
 
-        # Frame border
-        p.setPen(QPen(QColor(cr, cg, cb, int(70 * op)), 1))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        # Frame border — cosmetic pen (width=0) renders exactly 1 device pixel with antialiasing
+        p.setPen(QPen(_qc(ColorRole.BG_6, 255), 0))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 0, 0)
 
         p.end()
 
@@ -303,7 +309,7 @@ class _HandleBar(QWidget):
         self._title_icon = IconLabel(
             icon or AppIcon.ARROW_ALL,
             "",
-            color=TEXT_PRIMARY_RGB,
+            color=ThemeManager.instance().get_color(ColorRole.TEXT_PRIMARY),
             size=16,
         )
         self._title_icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -437,9 +443,8 @@ class _CornerGrip(QWidget):
         """Draw a subtle accent triangle in the corner as a visual hint."""
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r, g, b = ACCENT_CYAN_RGB
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(r, g, b, 60))
+        p.setBrush(_qc(ColorRole.ACCENT_PRIMARY, 60))
 
         size = _GRIP - 2
         c = self._corner

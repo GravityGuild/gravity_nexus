@@ -37,18 +37,6 @@ FEATURE_REGISTRY: list[FeatureFlag] = [
         default=False,
     ),
     FeatureFlag(
-        key="theme_selector",
-        label="Theme Selector",
-        description="Show the Theme selector card on the Appearance page.",
-        default=False,
-    ),
-    FeatureFlag(
-        key="typography_options",
-        label="Typography Options",
-        description="Show the Typography card on the Appearance page.",
-        default=False,
-    ),
-    FeatureFlag(
         key="overlay_always_on_top",
         label="Overlay: Always on Top",
         description="Show the 'Always on top' toggle on the Overlays page.",

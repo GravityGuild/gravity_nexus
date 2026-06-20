@@ -7,6 +7,8 @@ from ui.pages.overlays_page import OverlaysPage
 from ui.pages.page_config import PageConfig
 from ui.pages.parsing_page import ParsingPage
 from ui.pages.raid_tools_page import RaidToolsPage
+from ui.pages.timer_page import TimerPage
+from ui.pages.toolbar_page import ToolbarPage
 from ui.pages.pages import (
     AboutPage,
     AdvancedPage,
@@ -23,6 +25,8 @@ __all__ = [
     "PageConfig",
     "ParsingPage",
     "RaidToolsPage",
+    "TimerPage",
+    "ToolbarPage",
     "NotificationsPage",
     "AppearancePage",
     "AdvancedPage",

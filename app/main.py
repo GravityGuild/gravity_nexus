@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 from logging.handlers import RotatingFileHandler
 import sys
 from pathlib import Path
@@ -30,13 +31,26 @@ from dotenv import load_dotenv  # noqa: E402
 if not getattr(sys, "frozen", False):
     load_dotenv(_APP_DIR.parent / ".env")
 
+# ── Force IPv4 — Windows may prefer unreachable IPv6 addresses ───────────────
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_only_getaddrinfo(host, port, family=socket.AF_UNSPEC, type=0, proto=0, flags=0):
+    del family
+    return _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+
+socket.getaddrinfo = _ipv4_only_getaddrinfo
+
+
 # ── Enable High DPI before QApplication is created ────────────────────────────
 from PySide6.QtCore import Qt, QEventLoop, QThread, Signal
 from PySide6.QtGui import QIcon, QSurfaceFormat
 from PySide6.QtWidgets import QApplication, QDialog, QSystemTrayIcon, QMenu
 
+
 QApplication.setHighDpiScaleFactorRoundingPolicy(
-    Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    Qt.HighDpiScaleFactorRoundingPolicy.RoundPreferFloor
 )
 
 
@@ -71,6 +85,7 @@ else:
 
 
 # ── Remaining imports (after sys.path is set) ─────────────────────────────────
+from theme.themes import DEFAULT_THEME_NAME, THEMES
 from theme.theme_manager import ThemeManager
 from ui.loading_spinner import LoadingSpinner
 from ui.main_window import MainWindow
@@ -244,11 +259,16 @@ def main() -> int:
     update_svc = UpdateService(settings_svc)
     registry.register(IUpdateService, update_svc)
 
-    # Apply theme before creating any windows, using the persisted font size
+    # Apply theme before creating any windows, using the persisted font size and theme
+    _theme_spec = THEMES.get(
+        settings_svc.settings.appearance.theme_name,
+        THEMES[DEFAULT_THEME_NAME],
+    )
     ThemeManager.instance().apply(
         app,
         base_font_size_pt=settings_svc.settings.appearance.font_size,
         use_orbitron_headings=settings_svc.settings.appearance.use_orbitron_headings,
+        spec=_theme_spec,
     )
 
     # Set application-wide icon (taskbar, Alt+Tab, window decorations)

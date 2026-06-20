@@ -73,6 +73,8 @@ class ILogParserService(Protocol):
 
     def unregister_matcher(self, matcher: LogMatcher) -> None: ...
 
+    def update_known_items(self, items: dict[str, str]) -> None: ...
+
 
 class IAuthService(Protocol):
     """Authentication state and token access."""

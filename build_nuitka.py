@@ -58,8 +58,9 @@ def build() -> int:
         f"--windows-icon-from-ico={ICON_ICO}",
         # PySide6 plugin
         "--enable-plugin=pyside6",
-        # Bundle assets and stylesheet
+        # Bundle assets and game data
         f"--include-data-dir={APP_DIR / 'assets'}=assets",
+        f"--include-data-dir={APP_DIR / 'resources' / 'game_data'}=game_data",
         # Follow all imports
         "--follow-imports",
         # Optimisation

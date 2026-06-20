@@ -1,0 +1,37 @@
+[
+  {
+    "type": "category",
+    "name": "Buffs",
+    "expanded": true,
+    "children": [
+      {"type": "timer", "name": "Clarity", "duration_secs": 1800},
+      {"type": "timer", "name": "Clarity II", "duration_secs": 2400},
+      {"type": "timer", "name": "Haste", "duration_secs": 1440},
+      {"type": "timer", "name": "Spirit of Wolf", "duration_secs": 1620},
+      {"type": "timer", "name": "Rune I", "duration_secs": 600},
+      {"type": "timer", "name": "Rune III", "duration_secs": 600},
+      {"type": "timer", "name": "Rune IV", "duration_secs": 600},
+      {"type": "timer", "name": "Rune V", "duration_secs": 600}
+    ]
+  },
+  {
+    "type": "category",
+    "name": "Debuffs",
+    "expanded": true,
+    "children": [
+      {"type": "timer", "name": "Malo", "duration_secs": 1200},
+      {"type": "timer", "name": "Tash", "duration_secs": 660},
+      {"type": "timer", "name": "Slow", "duration_secs": 660}
+    ]
+  },
+  {
+    "type": "category",
+    "name": "Short Cooldowns",
+    "expanded": true,
+    "children": [
+      {"type": "timer", "name": "Torpor", "duration_secs": 180},
+      {"type": "timer", "name": "Complete Heal", "duration_secs": 11},
+      {"type": "timer", "name": "Manaskin", "duration_secs": 60}
+    ]
+  }
+]

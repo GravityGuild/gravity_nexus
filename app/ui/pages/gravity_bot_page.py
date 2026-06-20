@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from core.registry import registry
 from services.protocols import ISettingsService
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
 from ui.cards.settings_card import SettingsCard
 from ui.widgets.themed_button import ThemedButton
 from ui.widgets.themed_label import ThemedLabel

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-import requests
+import httpx
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
@@ -62,7 +62,7 @@ class _UpdateCheckerThread(QThread):
     def run(self) -> None:
         try:
             if self._channel == "pre-release":
-                resp = requests.get(_RELEASES_LIST, headers=_GH_HEADERS, timeout=15)
+                resp = httpx.get(_RELEASES_LIST, headers=_GH_HEADERS, timeout=15)
                 resp.raise_for_status()
                 releases = resp.json()
                 if not releases:
@@ -70,7 +70,7 @@ class _UpdateCheckerThread(QThread):
                     return
                 data = releases[0]
             else:
-                resp = requests.get(_RELEASES_LATEST, headers=_GH_HEADERS, timeout=15)
+                resp = httpx.get(_RELEASES_LATEST, headers=_GH_HEADERS, timeout=15)
                 resp.raise_for_status()
                 data = resp.json()
 
@@ -104,7 +104,7 @@ class _UpdateCheckerThread(QThread):
 
             self.result.emit(latest, download_url)
 
-        except requests.RequestException as exc:
+        except httpx.HTTPError as exc:
             self.error.emit(f"Network error during update check: {exc}")
         except Exception as exc:  # noqa: BLE001
             self.error.emit(f"Update check failed: {exc}")
@@ -140,20 +140,20 @@ class _UpdateDownloaderThread(QThread):
                     except OSError:
                         pass
 
-            resp = requests.get(
+            with httpx.stream(
+                "GET",
                 self._download_url,
                 headers={"User-Agent": _USER_AGENT},
-                stream=True,
                 timeout=120,
-            )
-            resp.raise_for_status()
+                follow_redirects=True,
+            ) as resp:
+                resp.raise_for_status()
 
-            total = int(resp.headers.get("Content-Length", 0))
-            downloaded = 0
+                total = int(resp.headers.get("Content-Length", 0))
+                downloaded = 0
 
-            with dest.open("wb") as f:
-                for chunk in resp.iter_content(chunk_size=8192):
-                    if chunk:
+                with dest.open("wb") as f:
+                    for chunk in resp.iter_bytes(chunk_size=8192):
                         f.write(chunk)
                         downloaded += len(chunk)
                         if total > 0:
@@ -162,7 +162,7 @@ class _UpdateDownloaderThread(QThread):
             self.progress.emit(100)
             self.done.emit(str(dest))
 
-        except requests.RequestException as exc:
+        except httpx.HTTPError as exc:
             self.error.emit(f"Download failed: {exc}")
         except OSError as exc:
             self.error.emit(f"File error during download: {exc}")

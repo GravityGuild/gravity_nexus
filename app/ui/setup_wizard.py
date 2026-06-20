@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from core.registry import registry
 from services.log_parser_service import LogFileDiscovery
 from services.protocols import ISettingsService
-from theme.spec import ColorRole, FontRole, FontSize
+from theme.theme_spec import ColorRole, FontRole, FontSize
 from ui.widgets import ThemedButton, ThemedLabel, ToggleSwitch
 from ui.widgets.themed_widgets import ThemedLineEdit
 

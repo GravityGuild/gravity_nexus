@@ -13,6 +13,7 @@ from services.matchers.dkp_top_matcher import DkpTopMatcher
 from ui.coordinators.overlay_coordinator import OverlayCoordinator
 from ui.overlays.dkp_lookup_overlay import DkpLookupOverlay
 from ui.overlays.dkp_top_overlay import DkpTopOverlay
+from ui.overlays.quick_toolbar_overlay import register_toolbar_action
 from ui.widgets.character_autocomplete import CharacterAutocomplete
 from ui.widgets.popup_search_bar import PopupSearchBar
 
@@ -40,6 +41,24 @@ class DkpLookupCoordinator(OverlayCoordinator):
         self._parser_svc.register_matcher(self._me_matcher)
         self._parser_svc.register_matcher(self._top_matcher)
         self._autocomplete.prime()
+        register_toolbar_action("dkp_me", "DKP Me", "Show my DKP", self.trigger_me)
+        register_toolbar_action("dkp_search", "DKP Search", "Search DKP by character", self.trigger_search)
+        register_toolbar_action("dkp_top", "DKP Top", "Show DKP leaderboard", self.trigger_top)
+
+    # ── Public triggers (toolbar shortcuts — bypass log-detection guard) ──────
+
+    def trigger_me(self) -> None:
+        self._bot_svc.my_character_fetched.connect(self._on_my_character_fetched)
+        self._bot_svc.fetch_my_character(include="dkp")
+
+    def trigger_search(self) -> None:
+        self._popup = PopupSearchBar(placeholder="Search characters…")
+        self._autocomplete.attach(self._popup)
+        self._popup.submitted.connect(self._on_submitted)
+        self._popup.show_saved()
+
+    def trigger_top(self) -> None:
+        self._show_overlay(DkpTopOverlay(), "dkp_top")
 
     # ── Slots ──────────────────────────────────────────────────────────────────
 

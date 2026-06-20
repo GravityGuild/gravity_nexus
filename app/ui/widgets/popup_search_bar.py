@@ -277,10 +277,14 @@ class PopupSearchBar(QWidget):
     # ── Painting ───────────────────────────────────────────────────────────────
 
     def paintEvent(self, event) -> None:  # noqa: ANN001
-        from theme.colors import NAVY_BG_RGB, ACCENT_CYAN_RGB  # noqa: PLC0415
+        from theme.theme_spec import ColorRole  # noqa: PLC0415
+        from theme.theme_manager import ThemeManager  # noqa: PLC0415
+        tm = ThemeManager.instance()
+        bg = QColor(tm.get_color(ColorRole.BG_1)); bg.setAlpha(242)
+        border = QColor(tm.get_color(ColorRole.ACCENT_PRIMARY)); border.setAlpha(80)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setBrush(QColor(*NAVY_BG_RGB, 242))
-        p.setPen(QColor(*ACCENT_CYAN_RGB, 80))
+        p.setBrush(bg)
+        p.setPen(border)
         p.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 10, 10)
         p.end()

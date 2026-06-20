@@ -17,6 +17,7 @@ class ThemedButton(QPushButton):
     VARIANT_SECONDARY = "secondary"
     VARIANT_DANGER = "danger"
     VARIANT_GHOST = "ghost"
+    VARIANT_ICON = "icon"
     VARIANT_DEFAULT = ""
 
     #: Icon size (px) that visually matches the button's 12 px font.
